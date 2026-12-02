@@ -2,6 +2,19 @@
 
 Lo más nuevo va arriba. / Newest first.
 
+## v1.2.2 (2026-12)
+
+Una revisión completa del script, probada en el Nano. / A full review of the script, tested on the Nano.
+
+- **Fader seguro / Safe fader.** El motor del Nano no se mueve mientras tienes el dedo encima; al soltarlo, el script vuelve a mandar el volumen de la pista seleccionada y el fader se va a su lugar. Si tocas el fader cuando no está en ese volumen, no escribe nada hasta que pasa por él, así nunca le pone a una pista el volumen de otra (opción `NanoFaderStale`). / The Nano's motor doesn't move while your finger is on it; when you let go, the script sends the selected track's volume again and the fader goes to its place. If you touch the fader while it isn't at that volume, it writes nothing until it passes through it, so it never gives one track another track's volume (option `NanoFaderStale`).
+- **Mute, Solo y Rec con la pista seleccionada en todas las páginas / Mute, Solo and Rec on the selected track on every page.** También en EQ y con Flip; en Free siguen siendo botones libres. / Also on EQ and with Flip; on Free they are still free buttons.
+- **La pista seleccionada sale entre flechas / The selected track shows between arrows:** `>Vocal<`.
+- **Los nombres conservan su número / Names keep their number:** `Insert 101` sale `Ins101` (o `>In101<` si es la seleccionada); antes salía `Ins10`. / `Insert 101` shows `Ins101` (or `>In101<` when selected); it used to show `Ins10`.
+- **La rueda con imán solo con la canción parada / The magnet wheel only with the song stopped.** Mientras suena, o en modo Pattern, la rueda se mueve rápido como antes, sin brincos. / While the song plays, or in Pattern mode, the wheel moves fast as before, without jumps.
+- **Pantalla externa / External display:** `<<8` / `8>>` ya no se deshacen solos; al salir de la página Free los cuadros regresan al grupo de la pista seleccionada; el último grupo ya no se pasa al Master. / `<<8` / `8>>` no longer undo themselves; leaving the Free page brings the squares back to the selected track's group; the last group no longer wraps onto Master.
+- **Botones / Keys:** Undo (y Cut, Copy, Paste…) ya no se queda pegado si aprietas Shift mientras lo mantienes; « y » se sueltan bien aunque cambies Shift a medio camino; las luces de los modos de la rueda se apagan al recargar el script o cerrar FL. / Undo (and Cut, Copy, Paste…) no longer sticks if you press Shift while holding it; « and » release properly even if Shift changes in between; the wheel-mode lights go off when the script reloads or FL closes.
+- `dev/flsim.py`: 162 pruebas. / 162 checks.
+
 ## v1.2.1 (2026-12)
 
 - **El `>` de la pista seleccionada ahora es fijo / The selected-track `>` is now steady.** En la v1.2.0 parpadeaba, y cada parpadeo reescribía la pantalla; el Nano entonces hacía parpadear sus números rojos (el reloj de la canción). Ahora el `>` solo se escribe cuando cambias de pista y el reloj ya no parpadea. Opción nueva `NanoSelMark`; `NanoSelBlink` ahora vale `0` (sin parpadeo). / In v1.2.0 it blinked, and each blink rewrote the screen; the Nano then flickered its red digits (the song clock). Now the `>` is written only when you change tracks and the clock no longer flickers. New option `NanoSelMark`; `NanoSelBlink` now defaults to `0` (no blink).

@@ -259,8 +259,9 @@ S.OnRefresh(midi.HW_Dirty_Mixer_Controls)
 check(pb_out(3) == S.AlphaTrack_LevelToSlider(round(0.33 * midi.FromMIDI_Max)), 'selected track 20 volume change -> fader updated')
 
 # fader moved by hand on strip 4 -> selected track volume
+start = pb_out(3) + 300  # the hand moves the fader from where the motor put it
 calls.clear()
-S.OnMidiMsg(Ev(0xE3, 0, 64))  # pitch bend ch 4, value 8192
+S.OnMidiMsg(Ev(0xE3, start & 0x7F, start >> 7))
 autos = [a for n, a in calls if n == 'mixer.automateEvent']
 check(autos and autos[0][0] == 20 * 1000 + midi.REC_Mixer_Vol, 'hand move on strip 4 -> automates track 20 volume')
 
@@ -722,6 +723,11 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     check(screen() == ('FL', 'LISTO'), 'F OnInit draws at once (FL / LISTO before any OnIdle) %r' % (screen(),))
     S.OnRefresh(0xFFFF)
     wait(2.5)
+    lv = min(range(0, 1001), key=lambda k: abs(S.AlphaTrack_LevelToSlider(round(k / 1000 * midi.FromMIDI_Max)) - 8800)) / 1000
+    state['vol'][vid20] = lv  # track 20 sits where the finger will rest, as after the motor moved there
+    S.OnDirtyMixerTrack(20)
+    S.OnRefresh(midi.HW_Dirty_Mixer_Controls)
+    wait(0.2)
     note(0x68, 127)  # finger on the fader (strip 1)
     calls.clear()
     for v in (8800, 8830, 8790, 8815, 8805, 8820):  # a resting finger: within +-48 of the first position
@@ -857,7 +863,8 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     for _ in range(20):
         wait(0.1)
         seen.add(raw_top(s))
-    check(seen == {'>' + name.ljust(6)} and sysex[0] == 0, 'F steady mark: >name on the selected square, no screen rewrites while nothing changes (they made the red digits flicker) %r %d' % (seen, sysex[0]))
+    framed = '>' + nanoF.NanoAbbrev(nanoF.mixer.getTrackName(nano.mixer.trackNumber()), 5) + '<'
+    check(seen == {framed.ljust(7)} and sysex[0] == 0, 'F steady mark: >name< on the selected square, no screen rewrites while nothing changes (they made the red digits flicker) %r %d' % (seen, sysex[0]))
     nanoF.NanoSelBlink = 0.5
     sysex[0] = 0
     name = nanoF.NanoAbbrev(nanoF.mixer.getTrackName(nano.mixer.trackNumber()))
@@ -870,8 +877,8 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
         marks.add(raw_top(s)[0])
         others.add(tuple(sq[k] for k in range(8) if k not in (s, S.NanoStrip)))
     check(sysex[0] > 0, 'F the optional blink rewrites the screen (why it is off by default) %d' % sysex[0])
-    check(s >= 0 and seen == {name, ('>' + name)[:7]} and len(others) == 1, 'F the selected track square blinks %r / %r, the others stay still (%d)' % (seen, name, len(others)))
-    check(letters == {name.ljust(6)} and marks == {' ', '>'}, 'F only the mark in column 1 blinks, the letters stay put %r %r' % (letters, marks))
+    check(s >= 0 and seen == {name, framed} and len(others) == 1, 'F the selected track square blinks %r / %r, the others stay still (%d)' % (seen, name, len(others)))
+    check(marks == {' ', '>'} and all(l[0] == name[0] for l in letters), 'F the name starts in column 2 with or without the frame %r %r' % (letters, marks))
     check(all(raw_top(k).startswith(' ') for k in range(8) if k != s), 'F every other square keeps column 1 blank %r' % ([raw_top(k) for k in range(8)],))
     S.OnSendTempMsg('Metronome on', 1500)
     wait(0.1)
@@ -893,6 +900,7 @@ if hasattr(nano, 'NanoJogSnap'):
     nanoG.NanoSelBlink = 0
     nanoG.NanoSelMark = False
     S = nanoG.MackieCU
+    toggles['loopmode'] = midi.SM_Song  # the magnet wheel works in Song mode
     focus = {'pl': 1}
     ui._over['getFocused'] = lambda w: focus['pl'] if w == midi.widPlaylist else 0
     S.OnInit()
@@ -947,6 +955,180 @@ if hasattr(nano, 'NanoJogSnap'):
     tap(0x3F)
     check(not getattr(S, 'NanoSnapErr', False), 'G no wheel errors reported')
     ui._over['getFocused'] = lambda w: 0
+    S.OnDeInit()
+
+
+# H. round 19: fixes from the 2026-12-02 review
+if hasattr(nano, 'NanoAbbrevNum'):
+    specH = importlib.util.spec_from_file_location('nanoH', sys.argv[1])
+    nanoH = importlib.util.module_from_spec(specH)
+    specH.loader.exec_module(nanoH)
+    nanoH.time = clock
+    S = nanoH.MackieCU
+    state['sel'] = 20
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    # names keep their number
+    got = [(n, nanoH.NanoAbbrevNum(n, 6), nanoH.NanoAbbrevNum(n, 5)) for n in ('Insert 100', 'Insert 101', 'Insert 12', 'Vocals 12', 'Vocal')]
+    check(got == [('Insert 100', 'Ins100', 'In100'), ('Insert 101', 'Ins101', 'In101'), ('Insert 12', 'Ins 12', 'Ins12'), ('Vocals 12', 'Vcls12', 'Vcl12'), ('Vocal', 'Vocal', 'Vocal')], 'H names keep their number %r' % (got,))
+    # Undo pressed, Shift pressed, Undo released, Shift released: Undo is released as Undo
+    calls.clear()
+    note(0x3C, 127); note(0x54, 127); note(0x3C, 0); note(0x54, 0)
+    wait(0.3)
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport']
+    check(S.JogSource == 0 and (midi.FPT_UndoUp, 1) in gt and not any(c[0] == midi.FPT_F7 for c in gt), 'H Undo released while Shift is held is still an Undo (no stuck wheel mode) %r' % (gt,))
+    # Shift + Cut pressed, Shift released, Cut released: F1 released
+    calls.clear()
+    note(0x54, 127); note(0x36, 127); note(0x54, 0); note(0x36, 0)
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport']
+    check((midi.FPT_F1, 2) in gt and (midi.FPT_F1, 0) in gt, 'H Shift + yellow key, Shift up first: the F key gets its release %r' % (gt,))
+    # >> pressed, Shift pressed, >> released: fast-forward is released
+    calls.clear()
+    note(0x5C, 127); note(0x54, 127); note(0x5C, 0); note(0x54, 0)
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport' and c[1][0] == midi.FPT_FastForward]
+    check(gt == [(midi.FPT_FastForward, 2), (midi.FPT_FastForward, 0)], 'H >> released after Shift went down: fast-forward stops %r' % (gt,))
+    calls.clear()
+    note(0x54, 127); note(0x5C, 127); note(0x54, 0); note(0x5C, 0)
+    sp = [c[1] for c in calls if c[0] == 'transport.setPlaybackSpeed']
+    check(sp == [(2,), (1,)], 'H Shift + >> released after Shift went up: speed back to 1 %r' % (sp,))
+    # 8>> then a selection refresh with the same selection: the bank stays
+    state['sel'] = 3
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.2)
+    tap(0x2F)
+    first = S.FirstTrackT[S.FirstTrack]
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.2)
+    check(first == 9 and S.FirstTrackT[S.FirstTrack] == 9, 'H 8>> survives a selection refresh with the same selection %r' % ((first, S.FirstTrackT[S.FirstTrack]),))
+    # last group: ends on the last track, no wrap onto Master
+    state['sel'] = 29
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.2)
+    cols = [S.ColT[k].TrackNum for k in range(8)]
+    check(cols == list(range(22, 30)), 'H last group ends on the last track %r' % (cols,))
+    # back from the Free page: the selected track's group again
+    tap(0x2D)
+    state['sel'] = 5
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    tap(0x28)
+    wait(0.2)
+    cols = [S.ColT[k].TrackNum for k in range(8)]
+    check(cols == list(range(1, 9)) and S.NanoSelSquare() == 4, 'H back from Free: the group holds the selected track %r' % (cols,))
+    # Playlist-magnet wheel: not while playing
+    ui._over['getFocused'] = lambda w: 1 if w == midi.widPlaylist else 0
+    transport._over['isPlaying'] = lambda: 1
+    state['pos'] = 100; state['grid'] = 96
+    calls.clear()
+    cc(0x3C, 1)
+    check(not any(c[0] == 'transport.setSongPos' for c in calls) and any(c[0] == 'transport.globalTransport' and c[1][0] == midi.FPT_Jog for c in calls), 'H magnet wheel while playing: FL jog, no probing %r' % (calls[:2],))
+    transport._over['isPlaying'] = lambda: 0
+    toggles['loopmode'] = midi.SM_Pat
+    calls.clear()
+    cc(0x3C, 1)
+    check(not any(c[0] == 'transport.setSongPos' for c in calls), 'H magnet wheel in Pattern mode: FL jog, no probing %r' % (calls[:2],))
+    toggles['loopmode'] = midi.SM_Song
+    ui._over['getFocused'] = lambda w: 0
+    # wheel-mode light goes off when the script stops
+    tap(0x3F)
+    calls.clear()
+    S.OnDeInit()
+    off = [c for c in calls if c[0] == 'device.midiOutMsg' and ((c[1][0] >> 8) & 0x7F) == 0x3F and ((c[1][0] >> 16) & 0x7F) == 0]
+    check(len(off) >= 1, 'H Mixer light off when the script stops %r' % (len(off),))
+
+
+# I. round 20: the fader never writes a stale position, and goes to the track's level when the finger lets go
+if hasattr(nano, 'NanoFaderStale'):
+    specI = importlib.util.spec_from_file_location('nanoI', sys.argv[1])
+    nanoI = importlib.util.module_from_spec(specI)
+    specI.loader.exec_module(nanoI)
+    nanoI.time = clock
+    S = nanoI.MackieCU
+    mixer._over['automateEvent'] = automateEvent
+    state['sel'] = 12
+    for k in (12, 13):
+        state['vol'][k * 1000 + midi.REC_Mixer_Vol] = 0.8 if k == 12 else 0.3
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    note(0x68 + 3, 127); note(0x68 + 3, 0)  # learn strip 4
+    wait(0.3)
+    lvl12 = pb_out(3)
+    def pb(v):
+        S.OnMidiMsg(Ev(0xE3, v & 0x7F, v >> 7))
+    # finger rests on track 12, the selection moves to 13 under it, the finger lets go
+    note(0x6B, 127)
+    pb(lvl12)
+    state['sel'] = 13
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.2)
+    lvl13 = pb_out(3)
+    calls.clear()
+    note(0x6B, 0)
+    sent = [a[0] for n, a in calls if n in ('device.midiOutMsg', 'device.midiOutNewMsg') and (a[0] & 0xFF) == 0xE3]
+    check(sent and (((sent[-1] >> 8) & 0x7F) | (((sent[-1] >> 16) & 0x7F) << 7)) == lvl13, 'I finger lets go: the motor is sent the selected track level again %r' % (sent,))
+    # the motor did not move (fader still at track 12's level): the next touch writes nothing
+    calls.clear()
+    note(0x6B, 127)
+    for d in (0, 20, -20, 30):
+        pb(lvl12 + d)
+    autos = [a for n, a in calls if n == 'mixer.automateEvent']
+    check(not autos and abs(state['vol'][13 * 1000 + midi.REC_Mixer_Vol] - 0.3) < 1e-6, 'I a touch far from the track level writes nothing (no stale volume) %r' % (autos,))
+    # moving through the track's level takes it over
+    step = -60 if lvl12 > lvl13 else 60
+    v = lvl12
+    while (v - lvl13) * step < 0:
+        v += step
+        pb(v)
+    pb(v + step)
+    autos = [a for n, a in calls if n == 'mixer.automateEvent']
+    check(len(autos) >= 1, 'I crossing the track level takes the fader over %r' % (len(autos),))
+    note(0x6B, 0)
+    wait(0.3)
+    # a normal grab where the motor put the fader, moving fast (300 per event): written at once
+    base = pb_out(3) or (v + step)
+    calls.clear()
+    note(0x6B, 127)
+    for k in range(1, 6):
+        pb(min(16383, base + 300 * k))
+    autos = [a for n, a in calls if n == 'mixer.automateEvent']
+    check(len(autos) >= 4, 'I a fast normal move is written at once (%d automations)' % len(autos))
+    note(0x6B, 0)
+    S.OnDeInit()
+
+
+# J. round 21: Mute / Solo / Rec act on the selected track on every page (EQ and Flip too); transport REC records on the Free page
+if hasattr(nano.MackieCU if hasattr(nano, 'MackieCU') else nano, 'NanoButtonTrack') or 'NanoButtonTrack' in open(sys.argv[1], encoding='utf-8').read():
+    specJ = importlib.util.spec_from_file_location('nanoJ', sys.argv[1])
+    nanoJ = importlib.util.module_from_spec(specJ)
+    specJ.loader.exec_module(nanoJ)
+    nanoJ.time = clock
+    S = nanoJ.MackieCU
+    state['sel'] = 13
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    for page, name in ((0x2C, 'EQ'), (0x28, 'Pan')):
+        tap(page)
+        wait(0.2)
+        calls.clear()
+        tap(0x13); tap(0x0B); tap(0x03)  # Mute, Solo, Rec of strip 4
+        got = [(n, a[0]) for n, a in calls if n in ('mixer.enableTrack', 'mixer.soloTrack', 'mixer.armTrack')]
+        check(got == [('mixer.enableTrack', 13), ('mixer.soloTrack', 13), ('mixer.armTrack', 13)], 'J %s page: Mute/Solo/Rec act on the selected track %r' % (name, got))
+    tap(0x32)  # Flip on
+    wait(0.2)
+    calls.clear()
+    tap(0x13); tap(0x03)
+    got = [(n, a[0]) for n, a in calls if n in ('mixer.enableTrack', 'mixer.armTrack')]
+    check(got == [('mixer.enableTrack', 13), ('mixer.armTrack', 13)], 'J Flip: Mute/Rec act on the selected track %r' % (got,))
+    tap(0x32)  # Flip off
+    tap(0x2D)  # Free page
+    wait(0.2)
+    calls.clear()
+    tap(0x5F)  # transport record
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport']
+    check((midi.FPT_Record, 2) in gt, 'J Free page: the transport REC key still records %r' % (gt,))
+    tap(0x28)
     S.OnDeInit()
 
 for _ in range(3):

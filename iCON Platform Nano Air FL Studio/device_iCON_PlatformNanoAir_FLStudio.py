@@ -1,7 +1,7 @@
 # name=iCON Platform Nano Air (custom)
 # url=
-# iCON Platform Nano Air script for FL Studio, release 1.2.1. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
-# Script de FL Studio para el iCON Platform Nano Air (1.2.1). No es oficial de Image-Line ni de iCON Pro Audio.
+# iCON Platform Nano Air script for FL Studio, release 1.2.2. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
+# Script de FL Studio para el iCON Platform Nano Air (1.2.2). No es oficial de Image-Line ni de iCON Pro Audio.
 # Manual, tutorial and updates / Manual, tutorial y actualizaciones: https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio
 # Based on the FL Studio stock "Mackie Control Universal" script (device_MackieCU.py, version 2026.1), (c) Image-Line Software.
 # Image-Line's parts are not covered by this project's MIT license. This project's changes: Copyright (c) 2026 noisybeats03-eng,
@@ -15,13 +15,13 @@
 #  - Wheel with no mode, Playlist focused: each click jumps to the next line of the Playlist's magnet (snap) grid; magnet (none) =
 #    one tick. Anywhere else (mixer, plugins...) the wheel works as in FL's script (NanoJogSnap).
 #  - Motor fader: optional overshoot push for small moves (NanoFaderKick, off by default).
-#  - The single fader, Mute/Solo/Rec and the display follow FL's selected mixer track (NanoFollowSelected).
+#  - The single fader, Mute/Solo/Rec and the display follow FL's selected mixer track (NanoFollowSelected); Mute/Solo/Rec on EQ and Flip too.
 #  - Wheel-mode buttons: tap = stays on; hold while turning the wheel = off again on release.
 #  - Small screen (NanoScreen): selected track + volume, short whole messages, the wheel mode and its item, BPM on the digits.
-#    Drawn only from OnIdle (no flicker while the fader moves), real dB values, messages stay 1.5 s.
+#    Drawn when something changes (mostly from OnIdle), real dB values, messages stay about 1.5 s.
 #    External 8-square screen (NanoStrips): one channel per square with its volume in dB (NanoStripDB), the fader's square =
-#    the selected track; the squares show the group of 8 that holds the selected track (NanoBankFollow), and a steady '>'
-#    in the first column marks the selected track's own square (NanoSelMark).
+#    the selected track; the squares show the group of 8 that holds the selected track (NanoBankFollow), and the selected
+#    track's own square is framed '>name<' (NanoSelMark); names keep their number ('Insert 101' -> 'In101').
 #  - Fader: a resting finger's jitter is ignored; a newly selected track is taken over only when the fader reaches it.
 #  - Stock-script bugs fixed: Shift + Solo NameError, Shift + F1-F8 release, ui.GetHintMsg typo, Free page fader value text.
 # version 2026.1
@@ -74,7 +74,7 @@ NanoScreenGap = 0.04 # Nano Air: shortest time between two screen updates (secon
 NanoStrips = True
 NanoStripDB = True # Nano Air: on the track pages every square shows its channel's volume in dB (a turned knob shows its own value for NanoKnobShow s)
 NanoKnobShow = 1.0
-NanoSelMark = True # Nano Air: a '>' in the first column marks the selected track's own square ('>Ins 20')
+NanoSelMark = True # Nano Air: the selected track's own square is framed: '>' in the first column and '<' after its name ('>Vocal<')
 NanoSelBlink = 0 # Nano Air: > 0 = the mark blinks every this many seconds (each blink rewrites the screen, and the Nano then flickers its red digits)
 NanoJogSnap = True # Nano Air: with no wheel mode and the Playlist focused, each wheel click jumps to the next line of the Playlist's magnet
 NanoBankFollow = True # Nano Air: the 8 squares jump to the group of 8 tracks (1-8, 9-16...) that holds the selected track
@@ -82,6 +82,8 @@ NanoBankFollow = True # Nano Air: the 8 squares jump to the group of 8 tracks (1
 NanoFaderDeadband = 48
 # Nano Air: after the selected track changes under a touched fader, it acts again once it is this close to the new level
 NanoFaderPickup = 150
+# Nano Air: a new touch whose first position is this far from the track's level (the fader did not get there) writes nothing until the fader reaches or crosses that level
+NanoFaderStale = 1600
 NanoFaderMinMove = 400
 NanoFaderOvershoot = 450
 NanoFaderTolerance = 48
@@ -134,8 +136,26 @@ def NanoAbbrev(Text, Size = 7): # Nano Air: squeeze a name into 7 characters ('I
 		n -= 1
 	return ''.join(Chars)[:Size]
 
+def NanoAbbrevNum(Text, Size): # Nano Air: like NanoAbbrev, but a trailing number is never cut ('Insert 101' -> 'Ins101' / 'In101')
+	Text = ' '.join(str(Text).translate(NanoFold).split())
+	Short = NanoAbbrev(Text, Size)
+	Word = Text.rstrip('0123456789')
+	Num = Text[len(Word):]
+	Word = Word.rstrip()
+	if (not Num) or (not Word) or Short.endswith(Num):
+		return Short
+	Room = Size - len(Num)
+	if Room <= 0:
+		return Num[-Size:]
+	if Room - 1 >= 3:
+		return NanoAbbrev(Word, Room - 1) + ' ' + Num
+	return NanoAbbrev(Word, Room) + Num
+
 def NanoTrackTop(t): # Nano Air: a track's name for a square: column 1 is kept for the selection mark, the name starts one space in
-	return ' ' + NanoAbbrev(mixer.getTrackName(t), 6)
+	return ' ' + NanoAbbrevNum(mixer.getTrackName(t), 6)
+
+def NanoSelTop(t): # Nano Air: the selected track's name framed for its square ('>Vocal<'; the name squeezed to 5 characters)
+	return '>' + NanoAbbrevNum(mixer.getTrackName(t), 5) + '<'
 
 def NanoWrap(Text): # Nano Air: a long text on the two lines, whole words where they fit
 	Words, Lines = str(Text).split(), []
@@ -308,9 +328,12 @@ class TMackieCU():
 		self.UpdateMeterMode()
 
 		self.SetPage(self.Page)
+		if device.isAssigned(): # Nano Air: a mode light left on by a previous run goes off
+			for k in NanoModeNames:
+				device.midiOutMsg(midi.TranzPort_OffOnT[False] + (k << 8))
 		self.SetJogSource(0)
 		self.OnSendTempMsg('Linked to ' + ui.getProgTitle() + ' (' + ui.getVersion() + ')', 2000);
-		self.NanoFollowBank()
+		self.NanoFollowBank(True)
 		if NanoScreen: # Nano Air: draw at once (FL may not call OnIdle while it loads a project)
 			self.NanoFlush()
 		print('OnInit ready')
@@ -324,6 +347,7 @@ class TMackieCU():
 
 		if device.isAssigned():
 
+			self.SetJogSource(0) # Nano Air: no wheel-mode light stays on after the script stops
 			for m in range(0, 8):
 				device.midiOutSysex(bytes([0xF0, 0x00, 0x00, 0x66, 0x14, 0x20, m, 0, 0xF7]))
 
@@ -359,6 +383,7 @@ class TMackieCU():
 					for n in range(0, 8):
 						if self.ColT[n].NanoTouched:
 							self.ColT[n].NanoHoldOff = True
+							self.ColT[n].NanoHoldSide = 0
 				for n in range(0, 8):
 					self.UpdateCol(n)
 				self.UpdateTextDisplay()
@@ -413,6 +438,7 @@ class TMackieCU():
 		elif self.JogSource == MackieCUNote_Undo:
 			if event.outEv != 0:
 				self.UndoJogged = True
+			s = 'Undo history'
 			if event.outEv == 0:
 				s = 'Undo history'
 			elif transport.globalTransport(midi.FPT_UndoJog, event.outEv, event.pmeFlags) == midi.GT_Global:
@@ -516,6 +542,7 @@ class TMackieCU():
 				elif self.ColT[event.midiChan].SliderEventID >= 0:
 					# slider (mixer track volume)
 					event.handled = True
+					PrevPhys = self.ColT[event.midiChan].NanoPhys # Nano Air: where the fader was before this move
 					self.ColT[event.midiChan].NanoPhys = event.inEv + 0x2000 # Nano Air: the fader is where the hand put it
 					if NanoDebug:
 						print('IN  fader strip ' + str(event.midiChan + 1) + ' moved to ' + str(event.inEv + 0x2000))
@@ -524,11 +551,20 @@ class TMackieCU():
 					sid = self.NanoSliderEventID(event.midiChan)
 					if c.NanoTouched and (c.NanoSid >= 0) and (sid != c.NanoSid): # the fader now drives another track while the finger stays on it
 						c.NanoHoldOff = True
+						c.NanoHoldSide = 0
 					c.NanoSid = sid
-					if c.NanoHoldOff: # take the new track over only when the fader reaches its level (or after the finger lets go)
-						if abs(Pos - self.AlphaTrack_LevelToSlider(mixer.getEventValue(sid))) > NanoFaderPickup:
+					if (c.NanoLastPB < 0) and (not c.NanoHoldOff) and (c.NanoTgt >= 0) and (((PrevPhys >= 0) and (abs(PrevPhys - c.NanoTgt) > NanoFaderPickup)) or (abs(Pos - c.NanoTgt) > NanoFaderStale)):
+						c.NanoHoldOff = True # a new touch while the motor never reached the track's level: never write that old position
+						c.NanoHoldSide = 0
+					if c.NanoHoldOff: # take the track over only when the fader reaches its level (or after the finger lets go)
+						Level = self.AlphaTrack_LevelToSlider(mixer.getEventValue(sid))
+						Side = 1 if Pos > Level else -1
+						OldSide = getattr(c, 'NanoHoldSide', 0)
+						if (abs(Pos - Level) > NanoFaderPickup) and (OldSide in (0, Side)): # not there yet and not crossed
+							c.NanoHoldSide = Side
 							return
 						c.NanoHoldOff = False
+						c.NanoHoldSide = 0
 						c.NanoLastPB = -1
 					if c.NanoLastPB >= 0:
 						d = Pos - c.NanoLastPB
@@ -563,10 +599,14 @@ class TMackieCU():
 						c.NanoHoldOff = False
 						c.NanoSid = -1
 						c.NanoDir = 0
+						c.NanoHoldSide = 0
+						if device.isAssigned() and (c.NanoTgt >= 0) and (self.Page != MackieCUPage_Free): # the motor goes to the track's level now, even if it ignored it under the finger
+							self.NanoSendPB(event.data1 - 0x68, c.NanoTgt)
+							c.NanoPhys = c.NanoTgt
 
 				if (event.pmeFlags & midi.PME_System != 0):
 					# F1..F8
-					if (event.data1 in [0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D]) and (self.Shift or (event.data1 in self.NanoFKeys)): # Nano Air: released as an F key even if Shift went up first
+					if (event.data1 in [0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D]) and (((event.data2 > 0) and self.Shift) or ((event.data2 == 0) and (event.data1 in self.NanoFKeys))): # Nano Air: the press decides: an F key is released as an F key, a yellow key as itself, whatever Shift does in between
 						if event.data2 > 0:
 							self.NanoFKeys.add(event.data1)
 						else:
@@ -722,7 +762,11 @@ class TMackieCU():
 							self.OnSendTempMsg(CutCopyMsgT[midi.FPT_Cut + event.data1 - 0x36 - 50])
 
 					elif (event.data1 == 0x5B) | (event.data1 == 0x5c) : # << >>
-						if self.Shift:
+						if not hasattr(self, 'NanoSpeedKeys'):
+							self.NanoSpeedKeys = {}
+						if event.data2 > 0: # Nano Air: remember which one the press started, so Shift changing in between cannot leave it running
+							self.NanoSpeedKeys[event.data1] = self.Shift
+						if self.NanoSpeedKeys.get(event.data1, self.Shift) if event.data2 > 0 else self.NanoSpeedKeys.pop(event.data1, self.Shift):
 							if event.data2 == 0:
 								v2 = 1
 							elif event.data1 == 0x5B:
@@ -865,18 +909,18 @@ class TMackieCU():
 								self.ColT[i].solomode = midi.fxSoloModeWithDestTracks
 								if self.Shift:
 									self.ColT[i].solomode = self.ColT[i].solomode | midi.fxSoloModeWithSourceTracks # Nano Air: was Include(...), a NameError
-								mixer.soloTrack(self.NanoTrack(i), midi.fxSoloToggle, self.ColT[i].solomode) # Nano Air: selected track when following
-								self.NanoLater(lambda t = self.NanoTrack(i): ('SOLO', NanoOnOff(mixer.isTrackSolo(t))))
-								mixer.setTrackNumber(self.NanoTrack(i), midi.curfxScrollToMakeVisible)
+								mixer.soloTrack(self.NanoButtonTrack(i), midi.fxSoloToggle, self.ColT[i].solomode) # Nano Air: selected track when following
+								self.NanoLater(lambda t = self.NanoButtonTrack(i): ('SOLO', NanoOnOff(mixer.isTrackSolo(t))))
+								mixer.setTrackNumber(self.NanoButtonTrack(i), midi.curfxScrollToMakeVisible)
 
 						elif (event.data1 >= 0x10) & (event.data1 <= 0x17): # mute
 							if event.data2 > 0:
-								mixer.enableTrack(self.NanoTrack(event.data1 - 0x10)) # Nano Air: selected track when following
-								self.NanoLater(lambda t = self.NanoTrack(event.data1 - 0x10): ('MUTE', NanoOnOff(not mixer.isTrackEnabled(t))))
+								mixer.enableTrack(self.NanoButtonTrack(event.data1 - 0x10)) # Nano Air: selected track when following
+								self.NanoLater(lambda t = self.NanoButtonTrack(event.data1 - 0x10): ('MUTE', NanoOnOff(not mixer.isTrackEnabled(t))))
 
 						elif (event.data1 >= 0x0) & (event.data1 <= 0x7): # arm
 							if event.data2 > 0:
-								tn = self.NanoTrack(event.data1) # Nano Air: selected track when following
+								tn = self.NanoButtonTrack(event.data1) # Nano Air: the selected track, on every page
 								mixer.armTrack(tn)
 								self.NanoLater(lambda t = tn: ('REC ARM', NanoOnOff(mixer.isTrackArmed(t))))
 								if mixer.isTrackArmed(tn):
@@ -1047,6 +1091,8 @@ class TMackieCU():
 		self.UpdateColT()
 		self.UpdateLEDs()
 		self.UpdateTextDisplay()
+		if (oldPage == MackieCUPage_Free) and (self.Page != MackieCUPage_Free): # Nano Air: back from Free: show the selected track's group again
+			self.NanoFollowBank(True)
 
 	def UpdateMixer_Sel(self):
 
@@ -1117,9 +1163,9 @@ class TMackieCU():
 					device.midiOutNewMsg(midi.MIDI_CONTROLCHANGE + ((0x30 + Num) << 8) + (data1 << 16), self.ColT[Num].LastValueIndex)
 
 					# arm, solo, mute
-					device.midiOutNewMsg( ((0x00 + Num) << 8) + midi.TranzPort_OffOnBlinkT[int(mixer.isTrackArmed(self.NanoTrack(Num))) * (1 + int(transport.isRecording()))], self.ColT[Num].LastValueIndex + 1)
-					device.midiOutNewMsg( ((0x08 + Num) << 8) + midi.TranzPort_OffOnT[mixer.isTrackSolo(self.NanoTrack(Num))], self.ColT[Num].LastValueIndex + 2)
-					device.midiOutNewMsg( ((0x10 + Num) << 8) + midi.TranzPort_OffOnT[not mixer.isTrackEnabled(self.NanoTrack(Num))], self.ColT[Num].LastValueIndex + 3)
+					device.midiOutNewMsg( ((0x00 + Num) << 8) + midi.TranzPort_OffOnBlinkT[int(mixer.isTrackArmed(self.NanoButtonTrack(Num))) * (1 + int(transport.isRecording()))], self.ColT[Num].LastValueIndex + 1)
+					device.midiOutNewMsg( ((0x08 + Num) << 8) + midi.TranzPort_OffOnT[mixer.isTrackSolo(self.NanoButtonTrack(Num))], self.ColT[Num].LastValueIndex + 2)
+					device.midiOutNewMsg( ((0x10 + Num) << 8) + midi.TranzPort_OffOnT[not mixer.isTrackEnabled(self.NanoButtonTrack(Num))], self.ColT[Num].LastValueIndex + 3)
 
 				# slider
 				self.NanoFaderTarget(Num, self.AlphaTrack_LevelToSlider(sv))
@@ -1157,7 +1203,7 @@ class TMackieCU():
 			if NanoSelMark and NanoStrips and not (Temp and not self.NanoTempSlot): # the selected track's own square gets the mark
 				s = self.NanoSelSquare()
 				if (s >= 0) and ((NanoSelBlink <= 0) or (int(time.time() / NanoSelBlink) % 2 == 1)) and (Segs[s][0] == NanoTrackTop(mixer.trackNumber())):
-					Segs[s] = ('>' + Segs[s][0][1:], Segs[s][1]) # only the mark changes, the letters stay put
+					Segs[s] = (NanoSelTop(mixer.trackNumber()), Segs[s][1]) # '>name<': the letters start where they always do
 		except Exception as e:
 			if not self.NanoErr: # report once, in VIEW > Script output
 				self.NanoErr = True
@@ -1190,8 +1236,11 @@ class TMackieCU():
 		# probe positions further and further away until the rounded value passes the current position (magnet (none): one tick).
 		if Clicks == 0:
 			return False
+		Pos = None
 		try:
 			if not ui.getFocused(midi.widPlaylist):
+				return False
+			if transport.isPlaying() or (transport.getLoopMode() != midi.SM_Song): # probing would relocate a running song / the pattern
 				return False
 			Dir = 1 if Clicks > 0 else -1 # one grid line per wheel message, however fast the wheel turns
 			Pos = int(transport.getSongPos(midi.SONGLENGTH_ABSTICKS))
@@ -1213,6 +1262,11 @@ class TMackieCU():
 				Target = Pos # no grid line within 16 bars: stay
 			transport.setSongPos(max(0, Target), midi.SONGLENGTH_ABSTICKS)
 		except Exception as e:
+			if Pos is not None:
+				try:
+					transport.setSongPos(Pos, midi.SONGLENGTH_ABSTICKS) # back to where the wheel started
+				except Exception:
+					pass
 			if not getattr(self, 'NanoSnapErr', False): # report once, then use FL's own jog
 				self.NanoSnapErr = True
 				print('Nano Air wheel: ' + repr(e))
@@ -1232,16 +1286,23 @@ class TMackieCU():
 				return k
 		return -1
 
-	def NanoFollowBank(self): # Nano Air: show the group of 8 tracks that holds the selected track (master: stay)
+	def NanoFollowBank(self, Always = False): # Nano Air: show the group of 8 tracks that holds the selected track (master: stay)
 		if not NanoBankFollow or (self.Page == MackieCUPage_Free):
 			return
 		t = mixer.trackNumber()
 		if not (1 <= t < mixer.trackCount()):
 			return
+		if (not Always) and (t == getattr(self, 'NanoBankSel', None)):
+			return # same selection: keep the group <<8 / 8>> chose
+		self.NanoBankSel = t
 		f = self.FirstTrackT[self.FirstTrack]
 		if f <= t < f + 8:
 			return # already on screen
-		self.SetFirstTrack(((t - 1) // 8) * 8 + 1)
+		Start = ((t - 1) // 8) * 8 + 1
+		Last = mixer.trackCount() - 1
+		if Start + 7 > Last: # the last group ends on the last track (no wrap onto Master / Insert 1)
+			Start = max(1, Last - 7)
+		self.SetFirstTrack(Start)
 		self.NanoRender()
 
 	def NanoSetStrip(self, Num): # Nano Air: the strip the fader is on; its square shows the selected track
@@ -1436,6 +1497,11 @@ class TMackieCU():
 
 	def NanoFollow(self, Num): # Nano Air: does strip Num follow the mixer track selected in FL?
 		return NanoFollowSelected and (Num < 8) and (not self.Flip) and (self.Page in [MackieCUPage_Pan, MackieCUPage_Stereo, MackieCUPage_Sends, MackieCUPage_FX]) and (0 <= mixer.trackNumber() < mixer.trackCount())
+
+	def NanoButtonTrack(self, Num): # Nano Air: Mute / Solo / Rec act on the selected track on every page (EQ and Flip too)
+		if NanoFollowSelected and (Num < 8) and (0 <= mixer.trackNumber() < mixer.trackCount()):
+			return mixer.trackNumber()
+		return self.ColT[Num].TrackNum
 
 	def NanoTrack(self, Num):
 		if self.NanoFollow(Num):

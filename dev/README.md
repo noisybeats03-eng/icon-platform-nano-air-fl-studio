@@ -12,7 +12,7 @@
 
 | Archivo | Para qué sirve |
 |---|---|
-| `flsim.py` | Un simulador pequeño de FL Studio: corre el script fuera de FL y hace 143 pruebas (fader, botones, las dos pantallas). |
+| `flsim.py` | Un simulador pequeño de FL Studio: corre el script fuera de FL y hace 162 pruebas (fader, botones, las dos pantallas). |
 | `gen_screen_data.py` | Corre el script en el simulador y graba qué muestran la pantallita del Nano y la Platform D3 con cada uno de los 69 controles. Escribe un archivo JSON. |
 | `embed_screen_data.py` | Mete ese JSON dentro del tutorial (`docs/index.html`), para que las pantallas dibujadas muestren exactamente lo que dibuja el script. |
 | `flicker_probe.py` | Imprime la línea de tiempo de la pantallita (qué texto sale, cuándo y cuánto dura) en varias escenas, para ver si algo parpadea. |
@@ -37,7 +37,7 @@ Usa siempre `python -I -B`:
 - `-I` (modo aislado): Python no usa variables de entorno ni paquetes del usuario y no busca módulos en la carpeta actual, así ningún `midi.py` suelto reemplaza al de FL.
 - `-B`: no crea la carpeta `__pycache__` junto al script. Sin `-B` aparece `iCON Platform Nano Air FL Studio\__pycache__`, que no debe subirse al repositorio ni ir en el ZIP.
 
-**1. Probar el script (143 pruebas)**
+**1. Probar el script (162 pruebas)**
 
 ```
 python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
@@ -78,8 +78,11 @@ En Mac o Linux los comandos son los mismos, con `/` en lugar de `\` (y `python3`
   - **C** La pantallita del Nano: vista normal, mensajes, modos de la rueda, el BPM en los dígitos y cómo se acortan los textos de FL.
   - **D** Sin parpadeo, con el suavizado de controles de FL simulado.
   - **E** La pantalla externa de 8 cuadros (Platform D3): un canal y sus dB por cuadro, y el grupo de 8 que sigue a la pista seleccionada.
-  - **F** Dedo apoyado en el fader, toma suave después de cambiar de pista, Shift + teclas amarillas, Shift + Solo, Undo rápido, modos Marker y Free, menús de FL, reloj de la PC que se atrasa el texto del fader en la página Free y el `>` que parpadea en el cuadro de la pista seleccionada (solo cambia la marca, las letras no se mueven).
+  - **F** Dedo apoyado en el fader, toma suave después de cambiar de pista, Shift + teclas amarillas, Shift + Solo, Undo rápido, modos Marker y Free, menús de FL, reloj de la PC que se atrasa el texto del fader en la página Free y la marca `>nombre<` de la pista seleccionada (sin reescribir la pantalla mientras nada cambia, porque eso hace parpadear el reloj del Nano).
   - **G** La rueda sin modo con la Playlist enfocada: brinca de línea en línea del imán (el simulador imita `arrangement.currentTime(True)`, que redondea a esa cuadrícula); fuera de la Playlist, con Shift o con un modo, funciona como antes.
+  - **H** Arreglos de la revisión: Undo y Shift, « » y Shift, `8>>` que se queda, el último grupo sin Master, regresar de Free, nombres con número, la rueda con imán mientras suena o en modo Pattern, y las luces de los modos al cerrar.
+  - **I** Fader seguro: al soltar el dedo se manda otra vez el volumen; un toque lejos del volumen no escribe nada hasta pasar por él; un movimiento rápido normal sí se escribe.
+  - **J** Mute, Solo y Rec sobre la pista seleccionada en EQ y con Flip; en la página Free, el botón REC de la fila de Play y Stop sigue grabando.
 - Es una simulación: revisa la lógica del script, no el aparato. La prueba final siempre es con el Nano de verdad en FL Studio.
 
 ### Probar un cambio en FL
@@ -94,17 +97,17 @@ Para ver más detalle mientras pruebas, pon `NanoDebug = True` al principio del 
 
 ### Armar el ZIP de una versión nueva
 
-Desde la carpeta principal del repositorio (no desde `dev`), cambiando `v1.2.1` por la versión nueva:
+Desde la carpeta principal del repositorio (no desde `dev`), cambiando `v1.2.2` por la versión nueva:
 
 ```
-python -I -B -c "import zipfile; z = zipfile.ZipFile('../iCON-Platform-Nano-Air-FL-Studio-v1.2.1.zip', 'w', zipfile.ZIP_DEFLATED); z.write('iCON Platform Nano Air FL Studio'); z.write('iCON Platform Nano Air FL Studio/device_iCON_PlatformNanoAir_FLStudio.py'); z.write('docs/index.html', 'Tutorial iCON Platform Nano Air FL Studio (ES-EN).html'); z.close()"
+python -I -B -c "import zipfile; z = zipfile.ZipFile('../iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip', 'w', zipfile.ZIP_DEFLATED); z.write('iCON Platform Nano Air FL Studio'); z.write('iCON Platform Nano Air FL Studio/device_iCON_PlatformNanoAir_FLStudio.py'); z.write('docs/index.html', 'Tutorial iCON Platform Nano Air FL Studio (ES-EN).html'); z.close()"
 ```
 
 Deja el ZIP en la carpeta de arriba (fuera del repositorio). Debe traer la carpeta `iCON Platform Nano Air FL Studio`, con solo el script adentro (byte por byte igual al del repositorio), y `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`, que es una copia de `docs/index.html`. Sube ese ZIP al release; no lo subas al repositorio.
 
 El tutorial es bilingüe: los textos en español tienen su traducción en el bloque `/*EN*/ ... /*EN-END*/` de `docs/index.html`. Si cambias textos de la página o etiquetas de pasos en `gen_screen_data.py`, abre la página, escribe `i18nMissing()` en la consola del navegador y agrega lo que falte hasta que regrese `[]`.
 
-Antes de publicar, cambia la versión y el nombre del ZIP en `README.md`, `docs/index.html` (también en el JSON-LD: `version`, `softwareVersion` y `dateModified`), `docs/llms.txt`, el encabezado del script (`release 1.2.1`) y la fecha `<lastmod>` de `docs/sitemap.xml` (búscalos con `git grep -n 1.2.1`), y agrega la versión nueva a `CHANGELOG.md`.
+Antes de publicar, cambia la versión y el nombre del ZIP en `README.md`, `docs/index.html` (también en el JSON-LD: `version`, `softwareVersion` y `dateModified`), `docs/llms.txt`, el encabezado del script (`release 1.2.2`) y la fecha `<lastmod>` de `docs/sitemap.xml` (búscalos con `git grep -n 1.2.2`), y agrega la versión nueva a `CHANGELOG.md`.
 
 ## English
 
@@ -112,7 +115,7 @@ Antes de publicar, cambia la versión y el nombre del ZIP en `README.md`, `docs/
 
 | File | What it is for |
 |---|---|
-| `flsim.py` | A small FL Studio simulator: runs the script outside FL and makes 143 checks (fader, buttons, both screens). |
+| `flsim.py` | A small FL Studio simulator: runs the script outside FL and makes 162 checks (fader, buttons, both screens). |
 | `gen_screen_data.py` | Runs the script in the simulator and records what the Nano's small screen and the Platform D3 show for each of the 69 controls. Writes a JSON file. |
 | `embed_screen_data.py` | Puts that JSON inside the tutorial (`docs/index.html`), so the drawn screens show exactly what the script draws. |
 | `flicker_probe.py` | Prints the small screen's timeline (which text appears, when and for how long) for a few scenes, to spot flicker. |
@@ -137,7 +140,7 @@ Always use `python -I -B`:
 - `-I` (isolated mode): Python ignores environment variables and user packages and does not look for modules in the current folder, so no stray `midi.py` can replace FL's.
 - `-B`: does not create a `__pycache__` folder next to the script. Without `-B`, an `iCON Platform Nano Air FL Studio\__pycache__` folder appears; it must not go into the repository or the ZIP.
 
-**1. Check the script (143 checks)**
+**1. Check the script (162 checks)**
 
 ```
 python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
@@ -178,8 +181,11 @@ On a Mac or Linux the commands are the same, with `/` instead of `\` (and `pytho
   - **C** The Nano's small screen: normal view, messages, wheel modes, the BPM on the digits and how FL's texts are squeezed.
   - **D** No flicker, with FL's control smoothing simulated.
   - **E** The 8-square external display (Platform D3): one track and its dB per square, and the group of 8 that follows the selected track.
-  - **F** Resting finger on the fader, soft take-over after a track change, Shift + yellow keys, Shift + Solo, quick Undo, Marker and Free modes, FL's menus, the PC clock going back, the fader text on the Free page, and the `>` that blinks on the selected track's square (only the mark changes, the letters stay put).
+  - **F** Resting finger on the fader, soft take-over after a track change, Shift + yellow keys, Shift + Solo, quick Undo, Marker and Free modes, FL's menus, the PC clock going back, the fader text on the Free page, and the `>name<` mark of the selected track (with no screen writes while nothing changes, because they make the Nano's clock flicker).
   - **G** The wheel with no mode and the Playlist focused: it jumps line by line along the magnet (the simulator imitates `arrangement.currentTime(True)`, which rounds to that grid); outside the Playlist, with Shift or with a mode, it works as before.
+  - **H** Review fixes: Undo and Shift, « » and Shift, `8>>` staying put, the last group without Master, coming back from Free, names with numbers, the magnet wheel while playing or in Pattern mode, and the mode lights on close.
+  - **I** Safe fader: the level is sent again when the finger lets go; a touch away from the level writes nothing until it passes through it; a fast normal move is still written.
+  - **J** Mute, Solo and Rec on the selected track on EQ and with Flip; on the Free page, the REC key of the Play/Stop row still records.
 - It is a simulation: it checks the script's logic, not the hardware. The final test is always with the real Nano in FL Studio.
 
 ### Trying a change in FL
@@ -194,14 +200,14 @@ For more detail while testing, set `NanoDebug = True` at the top of the script: 
 
 ### Building the ZIP for a new version
 
-From the repository's main folder (not from `dev`), replacing `v1.2.1` with the new version:
+From the repository's main folder (not from `dev`), replacing `v1.2.2` with the new version:
 
 ```
-python -I -B -c "import zipfile; z = zipfile.ZipFile('../iCON-Platform-Nano-Air-FL-Studio-v1.2.1.zip', 'w', zipfile.ZIP_DEFLATED); z.write('iCON Platform Nano Air FL Studio'); z.write('iCON Platform Nano Air FL Studio/device_iCON_PlatformNanoAir_FLStudio.py'); z.write('docs/index.html', 'Tutorial iCON Platform Nano Air FL Studio (ES-EN).html'); z.close()"
+python -I -B -c "import zipfile; z = zipfile.ZipFile('../iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip', 'w', zipfile.ZIP_DEFLATED); z.write('iCON Platform Nano Air FL Studio'); z.write('iCON Platform Nano Air FL Studio/device_iCON_PlatformNanoAir_FLStudio.py'); z.write('docs/index.html', 'Tutorial iCON Platform Nano Air FL Studio (ES-EN).html'); z.close()"
 ```
 
 The ZIP lands in the folder above (outside the repository). It must hold the `iCON Platform Nano Air FL Studio` folder, with only the script inside (byte for byte the same as in the repository), and `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`, a copy of `docs/index.html`. Upload that ZIP to the release; do not commit it.
 
 The tutorial is bilingual: the Spanish texts have their translation in the `/*EN*/ ... /*EN-END*/` block of `docs/index.html`. If you change page texts or step labels in `gen_screen_data.py`, open the page, type `i18nMissing()` in the browser console and add what is missing until it returns `[]`.
 
-Before publishing, update the version and the ZIP name in `README.md`, `docs/index.html` (including the JSON-LD `version`, `softwareVersion` and `dateModified`), `docs/llms.txt`, the script header (`release 1.2.1`) and the `<lastmod>` date in `docs/sitemap.xml` (find them with `git grep -n 1.2.1`), and add the new version to `CHANGELOG.md`.
+Before publishing, update the version and the ZIP name in `README.md`, `docs/index.html` (including the JSON-LD `version`, `softwareVersion` and `dateModified`), `docs/llms.txt`, the script header (`release 1.2.2`) and the `<lastmod>` date in `docs/sitemap.xml` (find them with `git grep -n 1.2.2`), and add the new version to `CHANGELOG.md`.
