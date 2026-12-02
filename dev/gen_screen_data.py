@@ -13,9 +13,9 @@ midi, state, mixer, device, ui, general, channels, patterns, playlist, transport
     ns[k] for k in ('midi', 'state', 'mixer', 'device', 'ui', 'general', 'channels', 'patterns', 'playlist', 'transport'))
 Ev, LCD, DIG, toggles, lcd_sysex, out_msg = ns['Ev'], ns['LCD'], ns['DIG'], ns['toggles'], ns['lcd_sysex'], ns['out_msg']
 
-# --- an example project (generic example names; track 17 is the selected track, outside the bank shown)
-NAMES = {0: 'Master', 1: 'Kick', 2: 'Snare', 3: 'HiHat', 4: 'Bass', 5: 'Piano', 6: 'Guitar', 7: 'Synth', 8: 'Pad',
-         17: 'Vocal', 18: 'Insert 18', 19: 'Insert 19'}
+# --- an example project (generic example names; track 5 is the selected track, so the bank shown is 1-8)
+NAMES = {0: 'Master', 1: 'Kick', 2: 'Snare', 3: 'HiHat', 4: 'Bass', 5: 'Vocal', 6: 'Guitar', 7: 'Synth', 8: 'Pad',
+         18: 'Insert 18', 19: 'Insert 19'}
 CHANNELS = ['Kick Drum', 'Snare', 'Hat', '808 Bass']
 WINDOWS = ['Mixer', 'Playlist', 'Channel rack', 'Piano roll']
 world = {}
@@ -25,11 +25,11 @@ def reset_world():
     state['vol'].clear()
     for t in range(0, 30):
         state['vol'][t * 1000 + midi.REC_Mixer_Vol] = 0.7
-    state['vol'][17 * 1000 + midi.REC_Mixer_Vol] = 0.48  # -5.2dB in the simulator's dB curve
+    state['vol'][5 * 1000 + midi.REC_Mixer_Vol] = 0.48  # -5.2dB in the simulator's dB curve
     state['vol'][2 * 1000 + midi.REC_Mixer_Pan] = 0.45     # Snare 10% left
     state['vol'][3 * 1000 + midi.REC_Mixer_Pan] = 0.625    # HiHat 25% right
     state['vol'][midi.REC_MainVol] = 0.8
-    state['sel'] = 17
+    state['sel'] = 5
     state['tempo'] = 130.0
     state['mute'].clear(); state['solo'].clear(); state['arm'].clear()
     toggles.update({'metro': 0, 'looprec': 0, 'precount': 0, 'snap': 3, 'loopmode': 0})
@@ -98,6 +98,7 @@ class Clock:
 
 clock = Clock()
 S = None
+MOD = None
 FADER_STRIP = 6  # example: the Nano's fader sits on strip 7 of the bank (MIDI channel index 6)
 
 
@@ -112,11 +113,16 @@ def digits():
 
 
 def frame():
-    return [''.join(LCD[56:112]), ''.join(LCD[0:56]), digits(), max(0, S.NanoStrip) if S else FADER_STRIP]
+    top = ''.join(LCD[56:112])
+    if S is not None:  # the '>' that blinks on the selected track's own square is drawn steady (the script's blink is off here)
+        s = S.NanoSelSquare()
+        if s >= 0 and top[7 * s:7 * s + 7].rstrip() == MOD.NanoTrackTop(mixer.trackNumber()).rstrip():
+            top = top[:7 * s] + '>' + top[7 * s + 1:]
+    return [top, ''.join(LCD[0:56]), digits(), max(0, S.NanoStrip) if S else FADER_STRIP]
 
 
 def fresh():
-    global S
+    global S, MOD
     for i in range(112):
         LCD[i] = ' '
     for i in range(10):
@@ -126,6 +132,8 @@ def fresh():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.time = clock
+    mod.NanoSelBlink = 0  # frame() draws the selection mark steady
+    MOD = mod
     S = mod.MackieCU
     S.OnInit()
     S.OnRefresh(0xFFFF)

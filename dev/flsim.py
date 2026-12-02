@@ -28,7 +28,7 @@ class Stub:
 
 
 # --- a small mixer model
-state = {'sel': 8, 'vol': {}, 'mute': set(), 'solo': set(), 'arm': set()}
+state = {'sel': 8, 'vol': {}, 'mute': set(), 'solo': set(), 'arm': set(), 'pos': 0, 'grid': 384}
 for t in range(0, 30):
     state['vol'][t * 1000 + midi.REC_Mixer_Vol] = 0.1 + 0.03 * t   # each track a different volume
 state['vol'][midi.REC_MainVol] = 0.8
@@ -152,19 +152,21 @@ device = Stub('device', isAssigned=lambda: True, dispatchReceiverCount=lambda: 0
               midiOutMsg=out_msg, midiOutNewMsg=rec('device.midiOutNewMsg'),
               midiOutSysex=lcd_sysex, baseTrackSelect=base_track_select)
 transport = Stub('transport', globalTransport=global_transport, isPlaying=lambda: 0,
+                 getSongPos=lambda mode=-1: state['pos'] if mode == midi.SONGLENGTH_ABSTICKS else 0.0,
+                 setSongPos=lambda v, mode=-1: (calls.append(('transport.setSongPos', (v, mode))), state.__setitem__('pos', v)),
                  getLoopMode=lambda: toggles['loopmode'], isRecording=lambda: 0)
 ui = Stub('ui', getProgTitle=lambda: 'FL Studio', getVersion=lambda *a: '25.2.5', getFocused=lambda w: 0,
           getSnapMode=lambda: toggles['snap'], getTimeDispMin=lambda: 0, isLoopRecEnabled=lambda: toggles['looprec'],
           getHintMsg=lambda: 'hint', isInPopupMenu=lambda: 0, getFocusedFormCaption=lambda: 'Mixer - Insert 3',
           isClosing=lambda: 0, showWindow=rec('ui.showWindow'))
-general = Stub('general', getUndoLevelHint=lambda: '1/5', getChangedFlag=lambda: 0,
+general = Stub('general', getUndoLevelHint=lambda: '1/5', getChangedFlag=lambda: 0, getRecPPQ=lambda: 96, getRecPPB=lambda: 384,
                getUseMetronome=lambda: toggles['metro'], getPrecount=lambda: toggles['precount'])
 playlist = Stub('playlist', getVisTimeBar=lambda: 1, getVisTimeStep=lambda: 0, getVisTimeTick=lambda: 0)
 channels = Stub('channels', getChannelName=lambda i: 'Kick Drum', channelNumber=lambda: 0)
 patterns = Stub('patterns', getPatternName=lambda i: 'Pattern %d' % i, patternNumber=lambda: 1)
 for name, mod in [('mixer', mixer), ('device', device), ('transport', transport), ('ui', ui), ('general', general),
                   ('playlist', playlist), ('channels', channels), ('patterns', patterns),
-                  ('arrangement', Stub('arrangement')), ('launchMapPages', Stub('launchMapPages'))]:
+                  ('arrangement', Stub('arrangement', currentTime=lambda snap=0: (int((state['pos'] + state['grid'] // 2) // state['grid']) * state['grid']) if snap else state['pos'])), ('launchMapPages', Stub('launchMapPages'))]:
     sys.modules[name] = mod
 
 
@@ -201,6 +203,7 @@ class FakeTime:
 
 clock = FakeTime()
 nano.time = clock
+nano.NanoSelBlink = 0  # the blink has its own check at the end of F
 
 
 def check(cond, what):
@@ -310,7 +313,14 @@ def screen(strip=None):
         strip = max(0, getattr(S, 'NanoStrip', 0))
     top = ''.join(LCD[56 + 7 * strip:63 + 7 * strip])
     bottom = ''.join(LCD[7 * strip:7 + 7 * strip])
-    return (top.rstrip(), bottom.rstrip())
+    top = top.rstrip()
+    if top.startswith(' '):  # round 13: column 1 of a track name is kept for the selection mark
+        top = top[1:]
+    return (top, bottom.rstrip())
+
+
+def raw_top(strip):
+    return ''.join(LCD[56 + 7 * strip:63 + 7 * strip])
 
 
 def squares():
@@ -620,6 +630,7 @@ if getattr(nano, 'NanoScreen', False) and hasattr(S, 'NanoStripView'):
     nanoE = importlib.util.module_from_spec(specE)
     specE.loader.exec_module(nanoE)
     nanoE.time = clock
+    nanoE.NanoSelBlink = 0
     S = nanoE.MackieCU  # the helpers (note, cc, tap, screen, wait) use this fresh instance from here on
     mixer._over['automateEvent'] = automateEvent
     mixer._over['getAutoSmoothEventValue'] = lambda eid: round(state['vol'].get(eid, 0.5) * 12800)
@@ -630,56 +641,63 @@ if getattr(nano, 'NanoScreen', False) and hasattr(S, 'NanoStripView'):
     S.OnRefresh(0xFFFF)
     wait(2.5)
     sq = squares()
-    check(S.NanoStrip == -1 and all(s == sq[0] for s in sq) and sq[0] == ('Ins 20', '-2.0dB'), 'E before the fader is touched: every square shows the fader view %r' % (sq[0],))
+    check(S.NanoStrip == -1 and sq[3] == ('Ins 20', '-2.0dB') and all(sq[k][0] == 'Ins %d' % (17 + k) and sq[k][1].endswith('dB') for k in range(8)), 'E before the fader is touched: the group 17-24 is shown, each square its channel and its dB %r' % (sq,))
     note(0x6E, 127)
     note(0x6E, 0)
     wait(0.2)
     sq = squares()
     check(S.NanoStrip == 6 and sq[6] == ('Ins 20', '-2.0dB'), 'E fader touched on strip 7: its square shows the selected track %r' % (sq[6],))
-    check(all(sq[k] == ('Ins %d' % (k + 1), 'C') for k in range(8) if k != 6), 'E the other squares: their bank channel and its pan %r' % (sq,))
+    check(all(sq[k][0] == 'Ins %d' % (k + 17) and sq[k][1].endswith('dB') for k in range(8) if k != 6), 'E the other squares: their bank channel and its dB %r' % (sq,))
     tap(0x57)
     wait(0.2)
     sq = squares()
     check(all(s == ('METRO', 'ON') for s in sq), 'E Metronome: the message covers all 8 squares %r' % (sq,))
     wait(1.6)
     sq = squares()
-    check(sq[0] == ('Ins 1', 'C') and sq[6] == ('Ins 20', '-2.0dB'), 'E after the message: one channel per square again %r' % ([sq[0], sq[6]],))
+    check(sq[0] == ('Ins 17', '-3.9dB') and sq[6] == ('Ins 20', '-2.0dB'), 'E after the message: one channel per square again %r' % ([sq[0], sq[6]],))
     tap(0x57)
     wait(1.8)
     tap(0x3F)
     wait(0.1)
     sq = squares()
-    check(sq[6] == ('MIXER', 'Ins 20') and sq[0] == ('Ins 1', 'C'), 'E Mixer mode: only the fader square shows MIXER / track %r' % ([sq[0], sq[6]],))
+    check(sq[6] == ('MIXER', 'Ins 20') and sq[0] == ('Ins 17', '-3.9dB'), 'E Mixer mode: only the fader square shows MIXER / track %r' % ([sq[0], sq[6]],))
     tap(0x3F)
     wait(1.5)
     cc(0x10, 3)
     wait(0.1)
     sq = squares()
-    check(sq[0][0] == 'Ins 1' and sq[0][1].endswith('%R') and sq[6] == ('Ins 20', '-2.0dB') and sq[3] == ('Ins 4', 'C'), 'E knob 1 turned: square 1 shows its new pan live, no full-screen message %r' % (sq,))
+    check(sq[0][0] == 'Ins 17' and sq[0][1].endswith('%R') and sq[6] == ('Ins 20', '-2.0dB') and sq[3] == ('Ins 20', '-2.0dB') and sq[1] == ('Ins 18', '-3.6dB'), 'E knob 1 turned: square 1 shows its new pan live, no full-screen message %r' % (sq,))
     cc(0x16, 3)
     wait(0.1)
     sq = squares()
-    check(sq[6][0] == 'Ins 7' and sq[6][1].endswith('%R'), 'E knob of the fader strip: its channel and value in the fader square for a moment %r' % (sq[6],))
+    check(sq[6][0] == 'Ins 23' and sq[6][1].endswith('%R'), 'E knob of the fader strip: its channel and value in the fader square for a moment %r' % (sq[6],))
     wait(1.2)
     check(squares()[6] == ('Ins 20', '-2.0dB'), 'E then the fader square shows the selected track again %r' % (squares()[6],))
+    check(squares()[0][0] == 'Ins 17' and squares()[0][1].endswith('dB'), 'E 1 s after knob 1: square 1 is back to its dB %r' % (squares()[0],))
     note(0x19, 127)
     note(0x19, 0)
     wait(0.2)
     sq = squares()
-    check(S.NanoStrip == 1 and sq[1][0] == 'Ins 2' and sq[1][1].endswith('dB') and sq[6][0] == 'Ins 7' and sq[6][1].endswith('%R'), 'E fader moved to strip 2 (|< >|): square 2 = selected track, square 7 = its own channel %r' % ([sq[1], sq[6]],))
+    check(S.NanoStrip == 1 and sq[1][0] == 'Ins 18' and sq[1][1].endswith('dB') and sq[6][0] == 'Ins 23' and sq[6][1].endswith('dB'), 'E fader moved to strip 2 (|< >|): square 2 = selected track, square 7 = its own channel %r' % ([sq[1], sq[6]],))
     S.OnMidiMsg(Ev(0xE8, 0, 100))
     wait(0.1)
     sq = squares()
-    check(sq[1][0] == 'MASTER' and sq[0] == ('Ins 1', sq[0][1]) and sq[2][0] == 'Ins 3', 'E master fader: MASTER only in the fader square %r' % (sq[:3],))
+    check(sq[1][0] == 'MASTER' and sq[0] == ('Ins 17', sq[0][1]) and sq[2][0] == 'Ins 19', 'E master fader: MASTER only in the fader square %r' % (sq[:3],))
     wait(1.2)
     tap(0x2A)
     wait(0.1)
     check(all(s == ('SENDS', 'PAGINA') for s in squares()), 'E Sends page button: PAGINA on all squares %r' % (squares()[0],))
     wait(1.5)
     sq = squares()
-    check(sq[0] == ('Ins 1', '-') and sq[1][0] == 'Ins 2', 'E Sends page: each square shows its channel and its send (- = no send) %r' % (sq[:2],))
+    check(sq[0] == ('Ins 17', '-3.9dB') and sq[1][0] == 'Ins 18', 'E Sends page: each square shows its channel and its dB %r' % (sq[:2],))
     tap(0x28)
     wait(1.5)
+    for sel, first, label in ((9, 9, 'track 9 -> group 9-16'), (16, 9, 'track 16 stays in 9-16'), (0, 9, 'master keeps the group'), (8, 1, 'track 8 -> group 1-8'), (20, 17, 'track 20 -> group 17-24')):
+        state['sel'] = sel
+        S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+        wait(0.2)
+        sq = squares()
+        check(S.FirstTrackT[S.FirstTrack] == first and sq[0][0] == 'Ins %d' % first, 'E bank follows the selection: %s %r' % (label, sq[0]))
     check(not S.NanoErr, 'E no screen errors reported')
     S.OnDeInit()
     check(all(s == ('', '') for s in squares()), 'E script stops -> every square cleared')
@@ -690,6 +708,7 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     nanoF = importlib.util.module_from_spec(specF)
     specF.loader.exec_module(nanoF)
     nanoF.time = clock
+    nanoF.NanoSelBlink = 0
     S = nanoF.MackieCU
     mixer._over['automateEvent'] = automateEvent
     mixer._over['getAutoSmoothEventValue'] = lambda eid: round(state['vol'].get(eid, 0.5) * 12800)
@@ -823,7 +842,91 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     check(any(n == 'ui.getHintValue' and a[1] == 65536 for n, a in calls) and screen()[1] == '50%', 'F Free page fader text uses the 0..65536 scale %r' % (screen(),))
     tap(0x28)
     wait(1.5)
+    nanoF.NanoSelBlink = 0.5
+    s = S.NanoSelSquare()
+    name = nanoF.NanoAbbrev(nanoF.mixer.getTrackName(nano.mixer.trackNumber()))
+    seen, others, letters, marks = set(), set(), set(), set()
+    for _ in range(14):
+        wait(0.1)
+        sq = squares()
+        seen.add(sq[s][0])
+        letters.add(raw_top(s)[1:])
+        marks.add(raw_top(s)[0])
+        others.add(tuple(sq[k] for k in range(8) if k not in (s, S.NanoStrip)))
+    check(s >= 0 and seen == {name, ('>' + name)[:7]} and len(others) == 1, 'F the selected track square blinks %r / %r, the others stay still (%d)' % (seen, name, len(others)))
+    check(letters == {name.ljust(6)} and marks == {' ', '>'}, 'F only the mark in column 1 blinks, the letters stay put %r %r' % (letters, marks))
+    check(all(raw_top(k).startswith(' ') for k in range(8) if k != s), 'F every other square keeps column 1 blank %r' % ([raw_top(k) for k in range(8)],))
+    S.OnSendTempMsg('Metronome on', 1500)
+    wait(0.1)
+    check(squares()[s][0] == squares()[0][0], 'F a full-screen message does not blink %r' % (squares()[s],))
+    nanoF.NanoSelBlink = 0
+    wait(2.0)
     check(not S.NanoErr, 'F no screen errors reported')
+    S.OnDeInit()
+
+
+# G. round 15: with no wheel mode and the Playlist focused, the wheel jumps along the Playlist's magnet grid
+if hasattr(nano, 'NanoJogSnap'):
+    specG = importlib.util.spec_from_file_location('nanoG', sys.argv[1])
+    nanoG = importlib.util.module_from_spec(specG)
+    specG.loader.exec_module(nanoG)
+    nanoG.time = clock
+    nanoG.NanoSelBlink = 0
+    S = nanoG.MackieCU
+    focus = {'pl': 1}
+    ui._over['getFocused'] = lambda w: focus['pl'] if w == midi.widPlaylist else 0
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+
+    def jog(n):
+        calls.clear()
+        cc(0x3C, n if n > 0 else 0x40 - n)
+        return [c for c in calls if c[0] == 'transport.globalTransport' and c[1][0] in (midi.FPT_Jog, midi.FPT_Jog2)]
+
+    state['grid'] = 96; state['pos'] = 0  # magnet Beat
+    fl = jog(1)
+    check(state['pos'] == 96 and not fl, 'G magnet Beat: one wheel message = one beat, FL jog not used %r' % (state['pos'],))
+    jog(5)
+    check(state['pos'] == 192, 'G a fast turn (5 clicks in one message) still moves one line %r' % (state['pos'],))
+    jog(-1)
+    check(state['pos'] == 96, 'G back one line %r' % (state['pos'],))
+    state['pos'] = 50
+    jog(1)
+    check(state['pos'] == 96, 'G from between two beats, forward goes to the next beat %r' % (state['pos'],))
+    state['pos'] = 50
+    jog(-1)
+    check(state['pos'] == 0, 'G from between two beats, back goes to the previous beat %r' % (state['pos'],))
+    state['pos'] = 140
+    jog(-1)
+    check(state['pos'] == 96, 'G from just after a beat (140), back goes to that beat %r' % (state['pos'],))
+    jog(-1); jog(-1)
+    check(state['pos'] == 0, 'G never before the start %r' % (state['pos'],))
+    for grid, name in ((384, 'Bar'), (24, 'Step'), (48, '1/2 beat'), (32, '1/3 beat'), (12, '1/2 step'), (4, '1/6 step')):
+        state['grid'] = grid; state['pos'] = 0
+        jog(1)
+        first = state['pos']
+        jog(1)
+        check(first == grid and state['pos'] == 2 * grid, 'G magnet %s: each message = %d ticks %r' % (name, grid, (first, state['pos'])))
+    state['grid'] = 1; state['pos'] = 100  # magnet (none): no rounding
+    jog(1)
+    check(state['pos'] == 101, 'G magnet (none): one tick %r' % (state['pos'],))
+    jog(-1)
+    check(state['pos'] == 100, 'G magnet (none): one tick back %r' % (state['pos'],))
+    focus['pl'] = 0; state['grid'] = 96; state['pos'] = 100
+    fl = jog(1)
+    check(state['pos'] == 100 and fl, 'G outside the Playlist (mixer, plugins): the FL jog as before %r' % (fl,))
+    focus['pl'] = 1
+    note(0x54, 127)
+    fl = jog(1)
+    note(0x54, 0)
+    check(state['pos'] == 100 and fl, 'G Shift + wheel: the FL jog as before %r' % (fl,))
+    tap(0x3F)  # Mixer mode on
+    jog(1)
+    check(state['pos'] == 100 and not any(c[0] == 'transport.setSongPos' for c in calls), 'G a wheel mode (Mixer) does not move the song position %r' % (calls[:3],))
+    tap(0x3F)
+    check(not getattr(S, 'NanoSnapErr', False), 'G no wheel errors reported')
+    ui._over['getFocused'] = lambda w: 0
     S.OnDeInit()
 
 for _ in range(3):

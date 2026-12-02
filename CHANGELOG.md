@@ -2,6 +2,18 @@
 
 Lo más nuevo va arriba. / Newest first.
 
+## v1.2.0 (2026-12)
+
+Cambios en la rueda y en la pantalla externa Platform D3. El fader y los botones funcionan igual. / Changes to the wheel and to the Platform D3 external display. The fader and the keys work as before.
+
+- **La rueda sigue el imán de la Playlist / The wheel follows the Playlist's magnet.** Sin modo y con la Playlist enfocada, cada movimiento de la rueda lleva la posición de la canción a la siguiente línea del imán (snap) de la Playlist: en Step un step, en Beat un beat, en Bar un compás, y así con 1/2, 1/4 y los demás; con `(none)`, un tick. Si giras rápido, avanza igual una línea por movimiento. Fuera de la Playlist (Mixer, plugins…) y con Shift, la rueda funciona como antes. FL no deja a los scripts leer el imán, así que el script lo encuentra probando posiciones; un imán apagado se ve igual que `(none)`. / With no mode and the Playlist focused, each wheel movement takes the song position to the next line of the Playlist's magnet (snap): on Step one step, on Beat one beat, on Bar one bar, and so on with 1/2, 1/4 and the rest; with `(none)`, one tick. A fast turn still moves one line per movement. Outside the Playlist (Mixer, plugins…) and with Shift, the wheel works as before. FL doesn't let scripts read the magnet, so the script finds it by probing positions; a magnet that is switched off looks the same as `(none)`.
+- **dB en todos los cuadros / dB on every square.** En Pan, Stereo y Sends cada cuadro muestra su canal y su volumen en dB, no solo el de la pista seleccionada. Al girar una perilla, su cuadro muestra 1 segundo lo que mueve (por ejemplo el paneo) y regresa a los dB. / On Pan, Stereo and Sends each square shows its track and its volume in dB, not only the selected track's. When you turn a knob, its square shows what it moves for 1 second (for example the pan) and goes back to the dB.
+- **Los cuadros siguen a la pista seleccionada / The squares follow the selected track.** Muestran el grupo de 8 canales donde está la pista seleccionada: si seleccionas la 9, pasan a 9-16; si regresas a la 8, a 1-8. El Master no cambia el grupo, y `<<8` / `8>>` siguen funcionando. / They show the group of 8 tracks that holds the selected track: select track 9 and they move to 9-16; go back to track 8 and they show 1-8. The Master doesn't change the group, and `<<8` / `8>>` still work.
+- **Marca de la pista seleccionada / Selected-track mark.** Un `>` parpadea en la primera columna del cuadro de la pista seleccionada. Esa columna se queda libre en todos los cuadros para que las letras no se muevan, así que los nombres ahí se acortan a 6 letras. / A `>` blinks in the first column of the selected track's square. That column is kept free on every square so the letters don't move, which is why names there are squeezed to 6 characters.
+- **Desde que abre FL / From the moment FL opens.** Cada cuadro muestra su canal antes de tocar el fader; antes, los 8 repetían lo mismo. / Each square shows its own track before you touch the fader; before, all 8 repeated the same view.
+- **Opciones nuevas / New options:** `NanoJogSnap`, `NanoStripDB`, `NanoKnobShow`, `NanoBankFollow`, `NanoSelBlink`.
+- **Pruebas / Checks:** `dev/flsim.py` pasa de 112 a 141 pruebas; el tutorial muestra las pantallas nuevas. / `dev/flsim.py` goes from 112 to 141 checks; the tutorial shows the new screens.
+
 ## v1.1.0 (2026-11)
 
 El script funciona igual que en la v1.0.1: solo cambiaron sus comentarios del principio, que ahora también vienen en español. / The script works exactly as in v1.0.1: only its header comments changed, and they now come in Spanish too.

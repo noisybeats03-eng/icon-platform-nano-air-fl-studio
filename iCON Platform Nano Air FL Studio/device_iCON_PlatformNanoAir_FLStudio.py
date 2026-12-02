@@ -1,7 +1,7 @@
 # name=iCON Platform Nano Air (custom)
 # url=
-# iCON Platform Nano Air script for FL Studio, release 1.1.0. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
-# Script de FL Studio para el iCON Platform Nano Air (1.1.0). No es oficial de Image-Line ni de iCON Pro Audio.
+# iCON Platform Nano Air script for FL Studio, release 1.2.0. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
+# Script de FL Studio para el iCON Platform Nano Air (1.2.0). No es oficial de Image-Line ni de iCON Pro Audio.
 # Manual, tutorial and updates / Manual, tutorial y actualizaciones: https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio
 # Based on the FL Studio stock "Mackie Control Universal" script (device_MackieCU.py, version 2026.1), (c) Image-Line Software.
 # Image-Line's parts are not covered by this project's MIT license. This project's changes: Copyright (c) 2026 noisybeats03-eng,
@@ -12,12 +12,16 @@
 #  - Wheel-mode buttons (Pattern, Mixer, Channel, Tempo, Free1-4, Mark, Move, Window) latch like ZOOM (NanoLatchJogSources).
 #  - Yellow 7 "Undo" (F7): tap = undo one step, hold + wheel = undo history.
 #  - Transport LOOP: loop recording on/off; Shift + LOOP = snap on/off.
+#  - Wheel with no mode, Playlist focused: each click jumps to the next line of the Playlist's magnet (snap) grid; magnet (none) =
+#    one tick. Anywhere else (mixer, plugins...) the wheel works as in FL's script (NanoJogSnap).
 #  - Motor fader: optional overshoot push for small moves (NanoFaderKick, off by default).
 #  - The single fader, Mute/Solo/Rec and the display follow FL's selected mixer track (NanoFollowSelected).
 #  - Wheel-mode buttons: tap = stays on; hold while turning the wheel = off again on release.
 #  - Small screen (NanoScreen): selected track + volume, short whole messages, the wheel mode and its item, BPM on the digits.
 #    Drawn only from OnIdle (no flicker while the fader moves), real dB values, messages stay 1.5 s.
-#    External 8-square screen (NanoStrips): one channel per square, the fader's square = the selected track.
+#    External 8-square screen (NanoStrips): one channel per square with its volume in dB (NanoStripDB), the fader's square =
+#    the selected track; the squares show the group of 8 that holds the selected track (NanoBankFollow), and a '>' blinks
+#    in the first column of the selected track's own square (NanoSelBlink).
 #  - Fader: a resting finger's jitter is ignored; a newly selected track is taken over only when the fader reaches it.
 #  - Stock-script bugs fixed: Shift + Solo NameError, Shift + F1-F8 release, ui.GetHintMsg typo, Free page fader value text.
 # version 2026.1
@@ -68,6 +72,11 @@ NanoScreen = True
 NanoScreenGap = 0.04 # Nano Air: shortest time between two screen updates (seconds)
 # Nano Air: the external screen (8 squares) shows one bank channel per square; False = every square repeats the Nano's own screen
 NanoStrips = True
+NanoStripDB = True # Nano Air: on the track pages every square shows its channel's volume in dB (a turned knob shows its own value for NanoKnobShow s)
+NanoKnobShow = 1.0
+NanoSelBlink = 0.5 # Nano Air: the selected track's own square blinks its name ('Ins 20' <-> '>Ins 20') every this many seconds; 0 = off
+NanoJogSnap = True # Nano Air: with no wheel mode and the Playlist focused, each wheel click jumps to the next line of the Playlist's magnet
+NanoBankFollow = True # Nano Air: the 8 squares jump to the group of 8 tracks (1-8, 9-16...) that holds the selected track
 # Nano Air: fader pitch-bend closer than this to the last one taken (14-bit units) is a resting finger, not a move
 NanoFaderDeadband = 48
 # Nano Air: after the selected track changes under a touched fader, it acts again once it is this close to the new level
@@ -123,6 +132,9 @@ def NanoAbbrev(Text, Size = 7): # Nano Air: squeeze a name into 7 characters ('I
 			del Chars[n]
 		n -= 1
 	return ''.join(Chars)[:Size]
+
+def NanoTrackTop(t): # Nano Air: a track's name for a square: column 1 is kept for the selection mark, the name starts one space in
+	return ' ' + NanoAbbrev(mixer.getTrackName(t), 6)
 
 def NanoWrap(Text): # Nano Air: a long text on the two lines, whole words where they fit
 	Words, Lines = str(Text).split(), []
@@ -297,6 +309,7 @@ class TMackieCU():
 		self.SetPage(self.Page)
 		self.SetJogSource(0)
 		self.OnSendTempMsg('Linked to ' + ui.getProgTitle() + ' (' + ui.getVersion() + ')', 2000);
+		self.NanoFollowBank()
 		if NanoScreen: # Nano Air: draw at once (FL may not call OnIdle while it loads a project)
 			self.NanoFlush()
 		print('OnInit ready')
@@ -336,6 +349,7 @@ class TMackieCU():
 	def OnRefresh(self, flags):
 
 		if flags & midi.HW_Dirty_Mixer_Sel:
+			self.NanoFollowBank()
 			self.UpdateMixer_Sel()
 			if NanoFollowSelected: # Nano Air: the fader, Mute/Solo/Rec LEDs and the name move to the newly selected track
 				t = mixer.trackNumber() # Nano Air: a new track under a touched fader: wait until the fader reaches its level
@@ -381,7 +395,8 @@ class TMackieCU():
 		if event.outEv != 0:
 			self.NanoLatchJogged = True # Nano Air: the wheel was used while a mode button was held
 		if self.JogSource == 0:
-			transport.globalTransport(midi.FPT_Jog + int(self.Shift ^ self.Scrub), event.outEv, event.pmeFlags) # relocate
+			if not (NanoJogSnap and not (self.Shift ^ self.Scrub) and self.NanoSnapJog(event.outEv)): # Nano Air: by the Playlist's magnet
+				transport.globalTransport(midi.FPT_Jog + int(self.Shift ^ self.Scrub), event.outEv, event.pmeFlags) # relocate
 		elif self.JogSource == MackieCUNote_Move:
 			transport.globalTransport(midi.FPT_MoveJog, event.outEv, event.pmeFlags)
 		elif self.JogSource == MackieCUNote_Marker:
@@ -1133,6 +1148,15 @@ class TMackieCU():
 				Segs[self.NanoStrip] = Fader # the fader's square (the Nano's own screen shows this one)
 			else:
 				Segs = [Fader] * 8 # the fader's strip is not known yet: every square shows the fader's view
+				if NanoStrips:
+					Segs = [self.NanoStripView(k) for k in range(0, 8)] # until then: each square shows its own channel
+					s = self.NanoSelSquare()
+					if s >= 0:
+						Segs[s] = Fader # and the selected track's square shows its volume
+			if NanoSelBlink and NanoStrips and not (Temp and not self.NanoTempSlot): # the selected track's own square blinks
+				s = self.NanoSelSquare()
+				if (s >= 0) and (int(time.time() / NanoSelBlink) % 2 == 1) and (Segs[s][0] == NanoTrackTop(mixer.trackNumber())):
+					Segs[s] = ('>' + Segs[s][0][1:], Segs[s][1]) # only the mark blinks, the letters stay put
 		except Exception as e:
 			if not self.NanoErr: # report once, in VIEW > Script output
 				self.NanoErr = True
@@ -1153,10 +1177,71 @@ class TMackieCU():
 		elif self.Page == MackieCUPage_EQ:
 			Top = NanoAbbrev(c.KnobName) if c.KnobEventID >= 0 else ''
 		else:
-			Top = NanoAbbrev(mixer.getTrackName(c.TrackNum))
+			Top = NanoTrackTop(c.TrackNum)
+			if NanoStripDB and (time.time() >= self.NanoKnobTimes()[Num]): # its volume, unless its knob was just turned
+				return (Top, NanoVolText(c.TrackNum))
 		if (c.KnobEventID < 0) or (c.KnobMode == 4):
 			return (Top, '-' if Top else '')
 		return (Top, NanoShort(mixer.getEventIDValueString(c.KnobEventID, mixer.getAutoSmoothEventValue(c.KnobEventID))))
+
+	def NanoSnapJog(self, Clicks): # Nano Air: Playlist focused: move the song position to the next line of the Playlist's magnet grid
+		# FL has no call that tells the Playlist's magnet, but arrangement.currentTime(True) rounds a position to that grid:
+		# probe positions further and further away until the rounded value passes the current position (magnet (none): one tick).
+		if Clicks == 0:
+			return False
+		try:
+			if not ui.getFocused(midi.widPlaylist):
+				return False
+			Dir = 1 if Clicks > 0 else -1 # one grid line per wheel message, however fast the wheel turns
+			Pos = int(transport.getSongPos(midi.SONGLENGTH_ABSTICKS))
+			if (Dir < 0) and (Pos <= 0):
+				return True
+			Limit = max(1, general.getRecPPB()) * 16 # never look further than 16 bars
+			Target, X, Probes = None, 1, 0
+			while (Target is None) and (X <= Limit):
+				t = max(0, Pos + Dir * X)
+				transport.setSongPos(t, midi.SONGLENGTH_ABSTICKS)
+				s = int(arrangement.currentTime(1))
+				Probes += 1
+				if (s - Pos) * Dir > 0:
+					Target = s
+				elif t == 0:
+					Target = 0
+				X *= 2
+			if Target is None:
+				Target = Pos # no grid line within 16 bars: stay
+			transport.setSongPos(max(0, Target), midi.SONGLENGTH_ABSTICKS)
+		except Exception as e:
+			if not getattr(self, 'NanoSnapErr', False): # report once, then use FL's own jog
+				self.NanoSnapErr = True
+				print('Nano Air wheel: ' + repr(e))
+			return False
+		return True
+
+	def NanoKnobTimes(self): # Nano Air: per square, until when it shows its knob's value instead of the volume
+		if not hasattr(self, 'NanoKnobUntil'):
+			self.NanoKnobUntil = [0.0] * 8
+		return self.NanoKnobUntil
+
+	def NanoSelSquare(self): # Nano Air: the square (0-7) of the selected track in the current group, -1 = not shown
+		if self.Page == MackieCUPage_Free:
+			return -1
+		for k in range(0, 8):
+			if self.ColT[k].TrackNum == mixer.trackNumber():
+				return k
+		return -1
+
+	def NanoFollowBank(self): # Nano Air: show the group of 8 tracks that holds the selected track (master: stay)
+		if not NanoBankFollow or (self.Page == MackieCUPage_Free):
+			return
+		t = mixer.trackNumber()
+		if not (1 <= t < mixer.trackCount()):
+			return
+		f = self.FirstTrackT[self.FirstTrack]
+		if f <= t < f + 8:
+			return # already on screen
+		self.SetFirstTrack(((t - 1) // 8) * 8 + 1)
+		self.NanoRender()
 
 	def NanoSetStrip(self, Num): # Nano Air: the strip the fader is on; its square shows the selected track
 		if Num != self.NanoStrip:
@@ -1189,7 +1274,7 @@ class TMackieCU():
 		if self.Page == MackieCUPage_EQ:
 			Lines = ('EQ', NanoAbbrev(mixer.getTrackName(t)))
 		else:
-			Lines = (NanoAbbrev(mixer.getTrackName(t)), NanoVolText(t))
+			Lines = (NanoTrackTop(t), NanoVolText(t))
 		self.NanoLastValid = Lines
 		self.NanoLastValidT = time.time()
 		self.NanoLastValidInput = self.NanoInput
@@ -1340,7 +1425,7 @@ class TMackieCU():
 		elif self.NanoFollow(Num):
 			t = mixer.trackNumber()
 			if self.JogSource in NanoModeNames: # a wheel mode is on the screen: the track and its live volume for a moment
-				self.NanoMsg(NanoAbbrev(mixer.getTrackName(t)), lambda t = t: NanoVolText(t), 1000, True)
+				self.NanoMsg(NanoTrackTop(t), lambda t = t: NanoVolText(t), 1000, True)
 			else: # the normal view already shows the selected track and its live volume (the newest touch wins)
 				self.NanoTemp = None
 				self.NanoRender()
@@ -1551,6 +1636,8 @@ class TMackieCU():
 			s = mixer.getEventIDValueString(self.ColT[Num].KnobEventID, n)
 			if s !=  '':
 				s = ': ' + s
+			if 0 <= Num < 8: # Nano Air: that square shows the knob's value for a moment instead of the volume
+				self.NanoKnobTimes()[Num] = time.time() + NanoKnobShow
 			if NanoScreen and NanoStrips and (0 <= self.NanoStrip < 8): # Nano Air: the knob's square shows the new value
 				if Num == self.NanoStrip: # that square shows the fader's track: the knob's channel and value there for a moment
 					self.NanoMsg(self.NanoStripView(Num)[0], lambda Num = Num: self.NanoStripView(Num)[1], 1000, True)
