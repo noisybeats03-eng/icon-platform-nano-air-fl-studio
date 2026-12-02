@@ -203,7 +203,8 @@ class FakeTime:
 
 clock = FakeTime()
 nano.time = clock
-nano.NanoSelBlink = 0  # the blink has its own check at the end of F
+nano.NanoSelBlink = 0  # the mark has its own checks at the end of F
+nano.NanoSelMark = False
 
 
 def check(cond, what):
@@ -631,6 +632,7 @@ if getattr(nano, 'NanoScreen', False) and hasattr(S, 'NanoStripView'):
     specE.loader.exec_module(nanoE)
     nanoE.time = clock
     nanoE.NanoSelBlink = 0
+    nanoE.NanoSelMark = False
     S = nanoE.MackieCU  # the helpers (note, cc, tap, screen, wait) use this fresh instance from here on
     mixer._over['automateEvent'] = automateEvent
     mixer._over['getAutoSmoothEventValue'] = lambda eid: round(state['vol'].get(eid, 0.5) * 12800)
@@ -709,6 +711,7 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     specF.loader.exec_module(nanoF)
     nanoF.time = clock
     nanoF.NanoSelBlink = 0
+    nanoF.NanoSelMark = False
     S = nanoF.MackieCU
     mixer._over['automateEvent'] = automateEvent
     mixer._over['getAutoSmoothEventValue'] = lambda eid: round(state['vol'].get(eid, 0.5) * 12800)
@@ -842,8 +845,21 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     check(any(n == 'ui.getHintValue' and a[1] == 65536 for n, a in calls) and screen()[1] == '50%', 'F Free page fader text uses the 0..65536 scale %r' % (screen(),))
     tap(0x28)
     wait(1.5)
-    nanoF.NanoSelBlink = 0.5
+    sysex = [0]
+    lcd_orig = device._over['midiOutSysex']
+    device._over['midiOutSysex'] = lambda b: (sysex.__setitem__(0, sysex[0] + 1), lcd_orig(b))
+    nanoF.NanoSelMark = True  # round 16 default: a steady mark
+    wait(0.5)
     s = S.NanoSelSquare()
+    name = nanoF.NanoAbbrev(nanoF.mixer.getTrackName(nano.mixer.trackNumber()))
+    sysex[0] = 0
+    seen = set()
+    for _ in range(20):
+        wait(0.1)
+        seen.add(raw_top(s))
+    check(seen == {'>' + name.ljust(6)} and sysex[0] == 0, 'F steady mark: >name on the selected square, no screen rewrites while nothing changes (they made the red digits flicker) %r %d' % (seen, sysex[0]))
+    nanoF.NanoSelBlink = 0.5
+    sysex[0] = 0
     name = nanoF.NanoAbbrev(nanoF.mixer.getTrackName(nano.mixer.trackNumber()))
     seen, others, letters, marks = set(), set(), set(), set()
     for _ in range(14):
@@ -853,6 +869,7 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
         letters.add(raw_top(s)[1:])
         marks.add(raw_top(s)[0])
         others.add(tuple(sq[k] for k in range(8) if k not in (s, S.NanoStrip)))
+    check(sysex[0] > 0, 'F the optional blink rewrites the screen (why it is off by default) %d' % sysex[0])
     check(s >= 0 and seen == {name, ('>' + name)[:7]} and len(others) == 1, 'F the selected track square blinks %r / %r, the others stay still (%d)' % (seen, name, len(others)))
     check(letters == {name.ljust(6)} and marks == {' ', '>'}, 'F only the mark in column 1 blinks, the letters stay put %r %r' % (letters, marks))
     check(all(raw_top(k).startswith(' ') for k in range(8) if k != s), 'F every other square keeps column 1 blank %r' % ([raw_top(k) for k in range(8)],))
@@ -860,6 +877,8 @@ if getattr(nano, 'NanoScreen', False) and hasattr(nano, 'NanoFaderDeadband'):
     wait(0.1)
     check(squares()[s][0] == squares()[0][0], 'F a full-screen message does not blink %r' % (squares()[s],))
     nanoF.NanoSelBlink = 0
+    nanoF.NanoSelMark = False
+    device._over['midiOutSysex'] = lcd_orig
     wait(2.0)
     check(not S.NanoErr, 'F no screen errors reported')
     S.OnDeInit()
@@ -872,6 +891,7 @@ if hasattr(nano, 'NanoJogSnap'):
     specG.loader.exec_module(nanoG)
     nanoG.time = clock
     nanoG.NanoSelBlink = 0
+    nanoG.NanoSelMark = False
     S = nanoG.MackieCU
     focus = {'pl': 1}
     ui._over['getFocused'] = lambda w: focus['pl'] if w == midi.widPlaylist else 0

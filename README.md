@@ -5,8 +5,8 @@
 **FL Studio MIDI script for the iCON Platform Nano Air controller** in Mackie Control (MCP) mode. Use it instead of the generic Mackie Control Universal (MCU) script that comes with FL: the motorized fader follows the selected mixer track, the small screen shows that track and its volume in dB, wheel modes latch with one tap and the optional Platform D3 external display shows one track per square with its volume in dB. Includes a step-by-step [installation manual](#installation-manual-for-fl-studio).
 
 - **Tutorial interactivo / Interactive tutorial** (español e inglés / Spanish and English): [en español](https://noisybeats03-eng.github.io/icon-platform-nano-air-fl-studio/?lang=es) · [in English](https://noisybeats03-eng.github.io/icon-platform-nano-air-fl-studio/?lang=en) · también viene dentro del ZIP de descarga y se abre sin internet / also inside the download ZIP, works offline
-- **Descarga / Download:** [última versión / latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest), archivo / file `iCON-Platform-Nano-Air-FL-Studio-v1.2.0.zip` (el script y el tutorial / the script and the tutorial)
-- **Versión / Version:** 1.2.0, diciembre de 2026 / December 2026. Probado con FL Studio 2025 en Windows / Tested with FL Studio 2025 on Windows.
+- **Descarga / Download:** [última versión / latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest), archivo / file `iCON-Platform-Nano-Air-FL-Studio-v1.2.1.zip` (el script y el tutorial / the script and the tutorial)
+- **Versión / Version:** 1.2.1, diciembre de 2026 / December 2026. Probado con FL Studio 2025 en Windows / Tested with FL Studio 2025 on Windows.
 
 **[Español](#español)** · **[English](#english)**
 
@@ -66,7 +66,7 @@ Qué mejora:
 - **LOOP graba en loop.** El botón LOOP prende o apaga la grabación en loop; Shift + LOOP prende o apaga el Snap. (Con el de FL, LOOP era el Snap.)
 - **La rueda sigue el imán de la Playlist.** Sin modo y con la Playlist enfocada, cada movimiento de la rueda lleva la posición a la siguiente línea del imán: en Step un step, en Beat un beat, en Bar un compás, y así con 1/2, 1/4 y los demás; con `(none)`, un tick. Fuera de la Playlist (Mixer, plugins…) la rueda funciona como en el script de FL.
 - **BPM en los números rojos.** En modo Tempo, el reloj muestra el tempo (por ejemplo `130.00`).
-- **Pantalla externa Platform D3 (opcional):** un canal en cada cuadro con su volumen en dB. Los cuadros siguen al grupo de 8 de la pista seleccionada (si seleccionas la 9, pasan a 9-16) y un `>` parpadea en el cuadro de esa pista.
+- **Pantalla externa Platform D3 (opcional):** un canal en cada cuadro con su volumen en dB. Los cuadros siguen al grupo de 8 de la pista seleccionada (si seleccionas la 9, pasan a 9-16) y un `>` fijo marca el cuadro de esa pista.
 - **Fader más estable.** Ignora el temblor de un dedo apoyado. Si cambias de canal con el dedo en el fader, el canal nuevo no cambia hasta que el fader llega a su nivel o lo sueltas.
 - **Errores corregidos** del script de FL: Shift + Solo daba error; soltar Shift antes que una tecla F hacía otra cosa (Undo); mantener Undo y girar la rueda daba error; el valor del fader en la página Free salía mal.
 
@@ -102,7 +102,7 @@ Abajo está cada paso con detalle.
 **Opción A (recomendada): el ZIP de la versión**
 
 1. Abre la página de la [última versión](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest).
-2. Baja hasta **Assets** y haz clic en `iCON-Platform-Nano-Air-FL-Studio-v1.2.0.zip` (en versiones nuevas cambia el número). No uses los archivos "Source code".
+2. Baja hasta **Assets** y haz clic en `iCON-Platform-Nano-Air-FL-Studio-v1.2.1.zip` (en versiones nuevas cambia el número). No uses los archivos "Source code".
 3. El ZIP queda en tu carpeta **Descargas**.
 4. Haz clic derecho en el ZIP → **Extraer todo…** (en Windows en inglés: **Extract All…**) → **Extraer**.
 5. Se abre una carpeta nueva con dos cosas: la carpeta `iCON Platform Nano Air FL Studio` (adentro está el archivo `device_iCON_PlatformNanoAir_FLStudio.py`) y el archivo `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`. Solo vas a instalar la carpeta. El tutorial ábrelo con doble clic cuando quieras: se abre en tu navegador, funciona sin internet y está en español e inglés.
@@ -152,7 +152,7 @@ En macOS (no probado): en Finder, menú **Ir > Ir a la carpeta…**, pega `~/Doc
    ```text
    ...\FL Studio\Settings\Hardware\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py
    ```
-3. Revisa que no haya una carpeta de más en medio, por ejemplo `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.0\iCON Platform Nano Air FL Studio\...` o `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. Si queda así, FL no lo encuentra.
+3. Revisa que no haya una carpeta de más en medio, por ejemplo `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.1\iCON Platform Nano Air FL Studio\...` o `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. Si queda así, FL no lo encuentra.
 
 **Paso 4. Cierra FL Studio**
 
@@ -394,7 +394,7 @@ En **EQ** y **Free**, el fader no sigue al canal seleccionado.
 
 La pantallita del Nano tiene 2 líneas de 7 letras.
 
-- **Vista normal:** arriba el canal seleccionado y abajo su volumen real en dB, por ejemplo `Kick` / `-5.2dB` (o `0.0dB`, `-INF dB`). El nombre empieza después de una columna libre (ahí parpadea el `>` de la pista seleccionada en la D3) y se acorta a 6 letras: "Insert 12" sale `Ins 12` y "Kick Drum" sale `KckDrm`. Mientras mueves el fader, el nombre se queda fijo y solo cambia el número.
+- **Vista normal:** arriba el canal seleccionado y abajo su volumen real en dB, por ejemplo `Kick` / `-5.2dB` (o `0.0dB`, `-INF dB`). El nombre empieza después de una columna libre (ahí va el `>` de la pista seleccionada en la D3) y se acorta a 6 letras: "Insert 12" sale `Ins 12` y "Kick Drum" sale `KckDrm`. Mientras mueves el fader, el nombre se queda fijo y solo cambia el número.
 - **Al tocar un botón:** un mensaje corto y completo durante unos 1.5 segundos; luego vuelve la vista normal.
 - **Con un modo de la rueda:** arriba el modo y abajo lo que vas cambiando (ver [Modos de la rueda](#modos-de-la-rueda)).
 - **Números rojos:** la posición de la canción, en compases o en minutos:segundos (se cambia con TimeFormat). En modo Tempo, el BPM (por ejemplo `130.00`).
@@ -433,7 +433,7 @@ La pantallita del Nano tiene 2 líneas de 7 letras.
 - Tiene 8 cuadros de 2 líneas de 7 letras: uno por canal del banco.
 - Los cuadros muestran el grupo de 8 canales donde está la pista seleccionada: si seleccionas la 9, pasan a 9-16; si regresas a la 8, a 1-8. El Master no cambia el grupo. Con `<<8` y `8>>` puedes ver otro grupo.
 - En las páginas Pan, Stereo y Sends, cada cuadro muestra arriba el nombre de su canal y abajo su volumen en dB. Al girar una perilla, su cuadro muestra 1 segundo lo que mueve (en Pan: `C` es centro, `10%L` es 10 % a la izquierda y `25%R` es 25 % a la derecha) y luego regresa a los dB.
-- La primera columna de cada cuadro se queda libre para una marca: en el cuadro de la pista seleccionada parpadea un `>` (por ejemplo `>Vocal`). Por eso los nombres ahí se acortan a 6 letras.
+- La primera columna de cada cuadro se queda libre para una marca: en el cuadro de la pista seleccionada sale un `>` fijo (por ejemplo `>Vocal`). Por eso los nombres ahí se acortan a 6 letras.
 - En Effects y EQ, abajo sale lo que hace su perilla. Un `-` quiere decir que no hay nada que controlar (por ejemplo un slot de efecto vacío).
 - En la página Effects, arriba sale el slot (`FX 1` a `FX 8`); en EQ, el nombre del parámetro; en Free, `Knob 1` a `Knob 8`.
 - El cuadro donde está el fader muestra lo mismo que la pantallita del Nano: el canal seleccionado y su volumen, o el modo de la rueda.
@@ -649,7 +649,8 @@ Licencia MIT ([LICENSE](LICENSE)) para el trabajo propio de este repositorio: lo
 | `NanoStripDB` | `True` | En Pan, Stereo y Sends cada cuadro muestra el volumen en dB de su canal. `False` = muestra lo que hace su perilla (por ejemplo el paneo). |
 | `NanoKnobShow` | `1.0` | Segundos que un cuadro muestra el valor de su perilla al girarla, antes de regresar a los dB. |
 | `NanoBankFollow` | `True` | Los cuadros brincan al grupo de 8 de la pista seleccionada. `False` = el grupo solo cambia con `<<8` y `8>>`. |
-| `NanoSelBlink` | `0.5` | Cada cuántos segundos parpadea el `>` de la pista seleccionada. `0` = sin marca. |
+| `NanoSelMark` | `True` | Un `>` fijo marca el cuadro de la pista seleccionada. `False` = sin marca. |
+| `NanoSelBlink` | `0` | Más de `0` = el `>` parpadea cada tantos segundos. Ojo: cada parpadeo reescribe la pantalla y el Nano hace parpadear sus números rojos. |
 | `NanoJogSnap` | `True` | Sin modo y con la Playlist enfocada, la rueda brinca de línea en línea del imán. `False` = como FL. |
 | `NanoFaderDeadband` | `48` | Cuánto movimiento de un dedo apoyado se ignora (en una escala de 0 a 16383). |
 | `NanoFaderPickup` | `150` | Qué tan cerca debe llegar el fader al nivel del canal nuevo para tomarlo. |
@@ -658,7 +659,7 @@ Licencia MIT ([LICENSE](LICENSE)) para el trabajo propio de este repositorio: lo
 
 **Herramientas en `dev/`.** Necesitan Python 3 y FL Studio instalados: usan los archivos `midi.py` y `utils.py` de tu FL (la ruta está en la línea `FL_LIB` al principio de `dev/flsim.py`). Abre una terminal en la carpeta `dev` y usa siempre `python -I -B` (`-B` evita que se cree una carpeta `__pycache__` junto al script).
 
-- `flsim.py`: un simulador de la API de scripts de FL que corre 141 pruebas del script. Debe terminar con `ALL PASS`.
+- `flsim.py`: un simulador de la API de scripts de FL que corre 143 pruebas del script. Debe terminar con `ALL PASS`.
   ```text
   python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
   ```
@@ -728,7 +729,7 @@ What it improves:
 - **LOOP records in a loop.** The LOOP key turns loop recording on or off; Shift + LOOP turns Snap on or off. (With FL's script, LOOP was Snap.)
 - **The wheel follows the Playlist's magnet.** With no mode and the Playlist focused, each wheel movement takes the position to the next line of the magnet: on Step one step, on Beat one beat, on Bar one bar, and so on with 1/2, 1/4 and the rest; with `(none)`, one tick. Outside the Playlist (Mixer, plugins…) the wheel works as in FL's script.
 - **BPM on the red digits.** In Tempo mode, the digit display shows the tempo (for example `130.00`).
-- **Platform D3 external display (optional):** one track in each square with its volume in dB. The squares follow the selected track's group of 8 (select track 9 and they move to 9-16), and a `>` blinks on that track's square.
+- **Platform D3 external display (optional):** one track in each square with its volume in dB. The squares follow the selected track's group of 8 (select track 9 and they move to 9-16), and a steady `>` marks that track's square.
 - **A steadier fader.** It ignores the tiny movements of a resting finger. If you change track with your finger on the fader, the new track isn't changed until the fader reaches its level or you let go.
 - **Bugs of FL's script fixed:** Shift + Solo gave an error; releasing Shift before an F key triggered something else (Undo); holding Undo and turning the wheel gave an error; the fader value on the Free page was wrong.
 
@@ -764,7 +765,7 @@ Every step is explained below.
 **Option A (recommended): the release ZIP**
 
 1. Open the [latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest) page.
-2. Scroll down to **Assets** and click `iCON-Platform-Nano-Air-FL-Studio-v1.2.0.zip` (newer versions have a different number). Don't use the "Source code" files.
+2. Scroll down to **Assets** and click `iCON-Platform-Nano-Air-FL-Studio-v1.2.1.zip` (newer versions have a different number). Don't use the "Source code" files.
 3. The ZIP goes to your **Downloads** folder.
 4. Right-click the ZIP → **Extract All…** → **Extract**.
 5. A new folder opens with two things in it: the `iCON Platform Nano Air FL Studio` folder (with the file `device_iCON_PlatformNanoAir_FLStudio.py` inside) and the file `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`. The folder is the only thing you install. Double-click the tutorial whenever you like: it opens in your web browser, works offline and is in Spanish and English.
@@ -814,7 +815,7 @@ On macOS (not tested): in Finder, use **Go > Go to Folder…**, paste `~/Documen
    ```text
    ...\FL Studio\Settings\Hardware\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py
    ```
-3. Make sure there is no extra folder in between, such as `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.0\iCON Platform Nano Air FL Studio\...` or `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. FL won't find it that way.
+3. Make sure there is no extra folder in between, such as `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.1\iCON Platform Nano Air FL Studio\...` or `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. FL won't find it that way.
 
 **Step 4. Close FL Studio**
 
@@ -1058,7 +1059,7 @@ On **EQ** and **Free**, the fader doesn't follow the selected track.
 
 The Nano's small screen has 2 lines of 7 characters.
 
-- **Normal view:** the selected track on top and its real volume in dB below, for example `Kick` / `-5.2dB` (or `0.0dB`, `-INF dB`). The name starts after a free column (that is where the selected track's `>` blinks on the D3) and is squeezed to 6 characters: "Insert 12" becomes `Ins 12` and "Kick Drum" becomes `KckDrm`. While you move the fader, the name stays and only the number changes.
+- **Normal view:** the selected track on top and its real volume in dB below, for example `Kick` / `-5.2dB` (or `0.0dB`, `-INF dB`). The name starts after a free column (that is where the selected track's `>` goes on the D3) and is squeezed to 6 characters: "Insert 12" becomes `Ins 12` and "Kick Drum" becomes `KckDrm`. While you move the fader, the name stays and only the number changes.
 - **When you press a key:** a short, whole message for about 1.5 seconds; then the normal view comes back.
 - **With a wheel mode on:** the mode on top and what you are changing below (see [Wheel modes](#wheel-modes)).
 - **Red digits:** the song position, in bars or in minutes:seconds (switch with TimeFormat). In Tempo mode, the BPM (for example `130.00`).
@@ -1097,7 +1098,7 @@ The Nano's small screen has 2 lines of 7 characters.
 - It has 8 squares of 2 lines of 7 characters: one per track of the bank.
 - The squares show the group of 8 tracks that holds the selected track: select track 9 and they move to 9-16; go back to track 8 and they show 1-8. The Master doesn't change the group. With `<<8` and `8>>` you can look at another group.
 - On the Pan, Stereo and Sends pages, each square shows its track's name on top and its volume in dB below. When you turn a knob, its square shows for 1 second what it moves (on Pan: `C` is center, `10%L` is 10 % left and `25%R` is 25 % right) and then goes back to the dB.
-- The first column of every square is kept free for a mark: a `>` blinks on the selected track's square (for example `>Vocal`). That's why names there are squeezed to 6 characters.
+- The first column of every square is kept free for a mark: a steady `>` shows on the selected track's square (for example `>Vocal`). That's why names there are squeezed to 6 characters.
 - On Effects and EQ, the bottom line shows what its knob does. A `-` means there's nothing to control (for example an empty effect slot).
 - On the Effects page, the top line shows the slot (`FX 1` to `FX 8`); on EQ, the parameter name; on Free, `Knob 1` to `Knob 8`.
 - The square where the fader is shows the same as the Nano's small screen: the selected track and its volume, or the wheel mode.
@@ -1313,7 +1314,8 @@ MIT license ([LICENSE](LICENSE)) for this repository's own work: the changes to 
 | `NanoStripDB` | `True` | On Pan, Stereo and Sends each square shows its track's volume in dB. `False` = it shows what its knob does (for example the pan). |
 | `NanoKnobShow` | `1.0` | Seconds a square shows its knob's value when you turn it, before going back to the dB. |
 | `NanoBankFollow` | `True` | The squares jump to the selected track's group of 8. `False` = the group only changes with `<<8` and `8>>`. |
-| `NanoSelBlink` | `0.5` | How often, in seconds, the selected track's `>` blinks. `0` = no mark. |
+| `NanoSelMark` | `True` | A steady `>` marks the selected track's square. `False` = no mark. |
+| `NanoSelBlink` | `0` | Above `0` = the `>` blinks every that many seconds. Careful: each blink rewrites the screen and the Nano then flickers its red digits. |
 | `NanoJogSnap` | `True` | With no mode and the Playlist focused, the wheel jumps line by line along the magnet. `False` = like FL. |
 | `NanoFaderDeadband` | `48` | How much movement of a resting finger is ignored (on a 0 to 16383 scale). |
 | `NanoFaderPickup` | `150` | How close the fader must get to the new track's level to take it over. |
@@ -1322,7 +1324,7 @@ MIT license ([LICENSE](LICENSE)) for this repository's own work: the changes to 
 
 **Tools in `dev/`.** They need Python 3 and FL Studio installed: they use your FL's own `midi.py` and `utils.py` (the path is in the `FL_LIB` line at the top of `dev/flsim.py`). Open a terminal in the `dev` folder and always use `python -I -B` (`-B` stops a `__pycache__` folder from appearing next to the script).
 
-- `flsim.py`: a simulator of FL's scripting API that runs 141 checks on the script. It must end with `ALL PASS`.
+- `flsim.py`: a simulator of FL's scripting API that runs 143 checks on the script. It must end with `ALL PASS`.
   ```text
   python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
   ```

@@ -2,6 +2,11 @@
 
 Lo más nuevo va arriba. / Newest first.
 
+## v1.2.1 (2026-12)
+
+- **El `>` de la pista seleccionada ahora es fijo / The selected-track `>` is now steady.** En la v1.2.0 parpadeaba, y cada parpadeo reescribía la pantalla; el Nano entonces hacía parpadear sus números rojos (el reloj de la canción). Ahora el `>` solo se escribe cuando cambias de pista y el reloj ya no parpadea. Opción nueva `NanoSelMark`; `NanoSelBlink` ahora vale `0` (sin parpadeo). / In v1.2.0 it blinked, and each blink rewrote the screen; the Nano then flickered its red digits (the song clock). Now the `>` is written only when you change tracks and the clock no longer flickers. New option `NanoSelMark`; `NanoSelBlink` now defaults to `0` (no blink).
+- `dev/flsim.py`: 143 pruebas; una revisa que con el `>` fijo la pantalla no se reescriba mientras nada cambia. / 143 checks; one checks that with the steady `>` the screen is not rewritten while nothing changes.
+
 ## v1.2.0 (2026-12)
 
 Cambios en la rueda y en la pantalla externa Platform D3. El fader y los botones funcionan igual. / Changes to the wheel and to the Platform D3 external display. The fader and the keys work as before.

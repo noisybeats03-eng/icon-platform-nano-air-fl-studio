@@ -1,7 +1,7 @@
 # name=iCON Platform Nano Air (custom)
 # url=
-# iCON Platform Nano Air script for FL Studio, release 1.2.0. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
-# Script de FL Studio para el iCON Platform Nano Air (1.2.0). No es oficial de Image-Line ni de iCON Pro Audio.
+# iCON Platform Nano Air script for FL Studio, release 1.2.1. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
+# Script de FL Studio para el iCON Platform Nano Air (1.2.1). No es oficial de Image-Line ni de iCON Pro Audio.
 # Manual, tutorial and updates / Manual, tutorial y actualizaciones: https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio
 # Based on the FL Studio stock "Mackie Control Universal" script (device_MackieCU.py, version 2026.1), (c) Image-Line Software.
 # Image-Line's parts are not covered by this project's MIT license. This project's changes: Copyright (c) 2026 noisybeats03-eng,
@@ -20,8 +20,8 @@
 #  - Small screen (NanoScreen): selected track + volume, short whole messages, the wheel mode and its item, BPM on the digits.
 #    Drawn only from OnIdle (no flicker while the fader moves), real dB values, messages stay 1.5 s.
 #    External 8-square screen (NanoStrips): one channel per square with its volume in dB (NanoStripDB), the fader's square =
-#    the selected track; the squares show the group of 8 that holds the selected track (NanoBankFollow), and a '>' blinks
-#    in the first column of the selected track's own square (NanoSelBlink).
+#    the selected track; the squares show the group of 8 that holds the selected track (NanoBankFollow), and a steady '>'
+#    in the first column marks the selected track's own square (NanoSelMark).
 #  - Fader: a resting finger's jitter is ignored; a newly selected track is taken over only when the fader reaches it.
 #  - Stock-script bugs fixed: Shift + Solo NameError, Shift + F1-F8 release, ui.GetHintMsg typo, Free page fader value text.
 # version 2026.1
@@ -74,7 +74,8 @@ NanoScreenGap = 0.04 # Nano Air: shortest time between two screen updates (secon
 NanoStrips = True
 NanoStripDB = True # Nano Air: on the track pages every square shows its channel's volume in dB (a turned knob shows its own value for NanoKnobShow s)
 NanoKnobShow = 1.0
-NanoSelBlink = 0.5 # Nano Air: the selected track's own square blinks its name ('Ins 20' <-> '>Ins 20') every this many seconds; 0 = off
+NanoSelMark = True # Nano Air: a '>' in the first column marks the selected track's own square ('>Ins 20')
+NanoSelBlink = 0 # Nano Air: > 0 = the mark blinks every this many seconds (each blink rewrites the screen, and the Nano then flickers its red digits)
 NanoJogSnap = True # Nano Air: with no wheel mode and the Playlist focused, each wheel click jumps to the next line of the Playlist's magnet
 NanoBankFollow = True # Nano Air: the 8 squares jump to the group of 8 tracks (1-8, 9-16...) that holds the selected track
 # Nano Air: fader pitch-bend closer than this to the last one taken (14-bit units) is a resting finger, not a move
@@ -1153,10 +1154,10 @@ class TMackieCU():
 					s = self.NanoSelSquare()
 					if s >= 0:
 						Segs[s] = Fader # and the selected track's square shows its volume
-			if NanoSelBlink and NanoStrips and not (Temp and not self.NanoTempSlot): # the selected track's own square blinks
+			if NanoSelMark and NanoStrips and not (Temp and not self.NanoTempSlot): # the selected track's own square gets the mark
 				s = self.NanoSelSquare()
-				if (s >= 0) and (int(time.time() / NanoSelBlink) % 2 == 1) and (Segs[s][0] == NanoTrackTop(mixer.trackNumber())):
-					Segs[s] = ('>' + Segs[s][0][1:], Segs[s][1]) # only the mark blinks, the letters stay put
+				if (s >= 0) and ((NanoSelBlink <= 0) or (int(time.time() / NanoSelBlink) % 2 == 1)) and (Segs[s][0] == NanoTrackTop(mixer.trackNumber())):
+					Segs[s] = ('>' + Segs[s][0][1:], Segs[s][1]) # only the mark changes, the letters stay put
 		except Exception as e:
 			if not self.NanoErr: # report once, in VIEW > Script output
 				self.NanoErr = True
