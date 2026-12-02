@@ -5,8 +5,8 @@
 **FL Studio MIDI script for the iCON Platform Nano Air controller** in Mackie Control (MCP) mode. Use it instead of the generic Mackie Control Universal (MCU) script that comes with FL: the motorized fader follows the selected mixer track, the small screen shows that track and its volume in dB, wheel modes latch with one tap and the optional Platform D3 external display shows one track per square with its volume in dB. Includes a step-by-step [installation manual](#installation-manual-for-fl-studio).
 
 - **Tutorial interactivo / Interactive tutorial** (español e inglés / Spanish and English): [en español](https://noisybeats03-eng.github.io/icon-platform-nano-air-fl-studio/?lang=es) · [in English](https://noisybeats03-eng.github.io/icon-platform-nano-air-fl-studio/?lang=en) · también viene dentro del ZIP de descarga y se abre sin internet / also inside the download ZIP, works offline
-- **Descarga / Download:** [última versión / latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest), archivo / file `iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip` (el script y el tutorial / the script and the tutorial)
-- **Versión / Version:** 1.2.2, diciembre de 2026 / December 2026. Probado con FL Studio 2025 en Windows / Tested with FL Studio 2025 on Windows.
+- **Descarga / Download:** [última versión / latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest), archivo / file `iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip` (el script y el tutorial / the script and the tutorial)
+- **Versión / Version:** 1.2.3, diciembre de 2026 / December 2026. Probado con FL Studio 2025 en Windows / Tested with FL Studio 2025 on Windows.
 
 **[Español](#español)** · **[English](#english)**
 
@@ -102,7 +102,7 @@ Abajo está cada paso con detalle.
 **Opción A (recomendada): el ZIP de la versión**
 
 1. Abre la página de la [última versión](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest).
-2. Baja hasta **Assets** y haz clic en `iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip` (en versiones nuevas cambia el número). No uses los archivos "Source code".
+2. Baja hasta **Assets** y haz clic en `iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip` (en versiones nuevas cambia el número). No uses los archivos "Source code".
 3. El ZIP queda en tu carpeta **Descargas**.
 4. Haz clic derecho en el ZIP → **Extraer todo…** (en Windows en inglés: **Extract All…**) → **Extraer**.
 5. Se abre una carpeta nueva con dos cosas: la carpeta `iCON Platform Nano Air FL Studio` (adentro está el archivo `device_iCON_PlatformNanoAir_FLStudio.py`) y el archivo `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`. Solo vas a instalar la carpeta. El tutorial ábrelo con doble clic cuando quieras: se abre en tu navegador, funciona sin internet y está en español e inglés.
@@ -152,7 +152,7 @@ En macOS (no probado): en Finder, menú **Ir > Ir a la carpeta…**, pega `~/Doc
    ```text
    ...\FL Studio\Settings\Hardware\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py
    ```
-3. Revisa que no haya una carpeta de más en medio, por ejemplo `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.2\iCON Platform Nano Air FL Studio\...` o `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. Si queda así, FL no lo encuentra.
+3. Revisa que no haya una carpeta de más en medio, por ejemplo `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.3\iCON Platform Nano Air FL Studio\...` o `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. Si queda así, FL no lo encuentra.
 
 **Paso 4. Cierra FL Studio**
 
@@ -431,7 +431,9 @@ La pantallita del Nano tiene 2 líneas de 7 letras.
 
 - Es opcional. Se conecta con su cable al conector para pantalla que está atrás del Nano.
 - Tiene 8 cuadros de 2 líneas de 7 letras: uno por canal del banco.
-- Los cuadros muestran el grupo de 8 canales donde está la pista seleccionada: si seleccionas la 9, pasan a 9-16; si regresas a la 8, a 1-8. El Master no cambia el grupo. Con `<<8` y `8>>` puedes ver otro grupo.
+- Los cuadros muestran el grupo de 8 canales donde está la pista seleccionada: si seleccionas la 9, pasan a 9-16; si regresas a la 8, a 1-8. Los grupos siempre van de 8 en 8 (1-8, 9-16, 17-24…): en el último, los cuadros después de la última pista se quedan vacíos y sus perillas no hacen nada. Con `<<8` y `8>>` cambias de grupo; del último pasas a 1-8 y de 1-8 al último.
+- Si seleccionas el **Master**, los cuadros van al grupo 1-8 y el cuadro 1 muestra `>Mastr<` con su volumen (mientras tanto la perilla 1 no hace nada). Al avanzar a la pista 1 el cuadro vuelve a ser la pista 1; al retroceder desde el Master vas a la última pista y su grupo.
+- En modo Mixer, la rueda se salta el canal falso que FL pone entre la última pista y el Master.
 - En las páginas Pan, Stereo y Sends, cada cuadro muestra arriba el nombre de su canal y abajo su volumen en dB. Al girar una perilla, su cuadro muestra 1 segundo lo que mueve (en Pan: `C` es centro, `10%L` es 10 % a la izquierda y `25%R` es 25 % a la derecha) y luego regresa a los dB.
 - La primera columna de cada cuadro se queda libre para una marca: en el cuadro de la pista seleccionada sale entre flechas (por ejemplo `>Vocal<`). Por eso los nombres se acortan a 6 letras, y a 5 en el cuadro de la pista seleccionada, pero el número de la pista siempre se ve: `Insert 101` sale `Ins101`, o `>In101<` si es la seleccionada.
 - En Effects y EQ, abajo sale lo que hace su perilla. Un `-` quiere decir que no hay nada que controlar (por ejemplo un slot de efecto vacío).
@@ -660,7 +662,7 @@ Licencia MIT ([LICENSE](LICENSE)) para el trabajo propio de este repositorio: lo
 
 **Herramientas en `dev/`.** Necesitan Python 3 y FL Studio instalados: usan los archivos `midi.py` y `utils.py` de tu FL (la ruta está en la línea `FL_LIB` al principio de `dev/flsim.py`). Abre una terminal en la carpeta `dev` y usa siempre `python -I -B` (`-B` evita que se cree una carpeta `__pycache__` junto al script).
 
-- `flsim.py`: un simulador de la API de scripts de FL que corre 162 pruebas del script. Debe terminar con `ALL PASS`.
+- `flsim.py`: un simulador de la API de scripts de FL que corre 171 pruebas del script. Debe terminar con `ALL PASS`.
   ```text
   python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
   ```
@@ -766,7 +768,7 @@ Every step is explained below.
 **Option A (recommended): the release ZIP**
 
 1. Open the [latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest) page.
-2. Scroll down to **Assets** and click `iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip` (newer versions have a different number). Don't use the "Source code" files.
+2. Scroll down to **Assets** and click `iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip` (newer versions have a different number). Don't use the "Source code" files.
 3. The ZIP goes to your **Downloads** folder.
 4. Right-click the ZIP → **Extract All…** → **Extract**.
 5. A new folder opens with two things in it: the `iCON Platform Nano Air FL Studio` folder (with the file `device_iCON_PlatformNanoAir_FLStudio.py` inside) and the file `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`. The folder is the only thing you install. Double-click the tutorial whenever you like: it opens in your web browser, works offline and is in Spanish and English.
@@ -816,7 +818,7 @@ On macOS (not tested): in Finder, use **Go > Go to Folder…**, paste `~/Documen
    ```text
    ...\FL Studio\Settings\Hardware\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py
    ```
-3. Make sure there is no extra folder in between, such as `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.2\iCON Platform Nano Air FL Studio\...` or `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. FL won't find it that way.
+3. Make sure there is no extra folder in between, such as `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.3\iCON Platform Nano Air FL Studio\...` or `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. FL won't find it that way.
 
 **Step 4. Close FL Studio**
 
@@ -1097,7 +1099,9 @@ The Nano's small screen has 2 lines of 7 characters.
 
 - It's optional. It plugs with its cable into the display connector on the back of the Nano.
 - It has 8 squares of 2 lines of 7 characters: one per track of the bank.
-- The squares show the group of 8 tracks that holds the selected track: select track 9 and they move to 9-16; go back to track 8 and they show 1-8. The Master doesn't change the group. With `<<8` and `8>>` you can look at another group.
+- The squares show the group of 8 tracks that holds the selected track: select track 9 and they move to 9-16; go back to track 8 and they show 1-8. Groups always go 8 by 8 (1-8, 9-16, 17-24…): in the last one, the squares after the last track stay empty and their knobs do nothing. `<<8` and `8>>` change group; from the last one you go to 1-8 and from 1-8 to the last one.
+- If you select the **Master**, the squares go to group 1-8 and square 1 shows `>Mastr<` with its volume (meanwhile knob 1 does nothing). Moving on to track 1 brings track 1 back to that square; going back from the Master takes you to the last track and its group.
+- In Mixer mode, the wheel skips the fake channel FL puts between the last track and the Master.
 - On the Pan, Stereo and Sends pages, each square shows its track's name on top and its volume in dB below. When you turn a knob, its square shows for 1 second what it moves (on Pan: `C` is center, `10%L` is 10 % left and `25%R` is 25 % right) and then goes back to the dB.
 - The first column of every square is kept free for a mark: the selected track's square shows it between arrows (for example `>Vocal<`). That's why names are squeezed to 6 characters, and to 5 on the selected track's square, but the track number always shows: `Insert 101` becomes `Ins101`, or `>In101<` when it is selected.
 - On Effects and EQ, the bottom line shows what its knob does. A `-` means there's nothing to control (for example an empty effect slot).
@@ -1326,7 +1330,7 @@ MIT license ([LICENSE](LICENSE)) for this repository's own work: the changes to 
 
 **Tools in `dev/`.** They need Python 3 and FL Studio installed: they use your FL's own `midi.py` and `utils.py` (the path is in the `FL_LIB` line at the top of `dev/flsim.py`). Open a terminal in the `dev` folder and always use `python -I -B` (`-B` stops a `__pycache__` folder from appearing next to the script).
 
-- `flsim.py`: a simulator of FL's scripting API that runs 162 checks on the script. It must end with `ALL PASS`.
+- `flsim.py`: a simulator of FL's scripting API that runs 171 checks on the script. It must end with `ALL PASS`.
   ```text
   python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
   ```

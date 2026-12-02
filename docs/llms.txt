@@ -4,7 +4,7 @@
 
 Resumen en español: script gratis para usar el iCON Platform Nano Air en FL Studio (el fader motorizado sigue al canal seleccionado, pantalla clara, modos de la rueda de un toque), con un tutorial interactivo en español e inglés y un manual de instalación paso a paso.
 
-- Version 1.2.2 (December 2026). Tested on a real unit with FL Studio 2025 on Windows (FL scripting API version 40). Not tested on macOS; the script is plain Python and should work there too.
+- Version 1.2.3 (December 2026). Tested on a real unit with FL Studio 2025 on Windows (FL scripting API version 40). Not tested on macOS; the script is plain Python and should work there too.
 - In FL Studio the script shows up as the controller type "iCON Platform Nano Air (custom)". File: device_iCON_PlatformNanoAir_FLStudio.py, inside the folder "iCON Platform Nano Air FL Studio". Version 1.0.0 used the folder "iCON Platform Nano Air" and the file device_iCON_PlatformNanoAir.py; the script works the same (only its header comments changed).
 - Based on Image-Line's stock "Mackie Control Universal" script (device_MackieCU.py, version 2026.1), (c) Image-Line Software. Independent, unofficial project, not affiliated with iCON Pro Audio or Image-Line; trademarks belong to their owners.
 - License: MIT for this repository's own work (the changes to the script, the documentation, the tutorial and the dev tools); the parts that come from Image-Line's script are not covered. See LICENSE and NOTICE.md.
@@ -12,7 +12,7 @@ Resumen en español: script gratis para usar el iCON Platform Nano Air en FL Stu
 
 Installation in short:
 
-1. Download iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip from the latest release and unzip it. It holds the script folder and "Tutorial iCON Platform Nano Air FL Studio (ES-EN).html", an offline copy of the tutorial (Spanish and English).
+1. Download iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip from the latest release and unzip it. It holds the script folder and "Tutorial iCON Platform Nano Air FL Studio (ES-EN).html", an offline copy of the tutorial (Spanish and English).
 2. Copy the folder "iCON Platform Nano Air FL Studio" into Documents\Image-Line\FL Studio\Settings\Hardware (in general: <FL user data folder>\FL Studio\Settings\Hardware; FL shows that folder in OPTIONS > File settings > User data folder). macOS: ~/Documents/Image-Line/FL Studio/Settings/Hardware.
 3. Put the Nano in MCP mode: right after power-on it asks for the DAW mode for a few seconds; the first two colour keys of the top row act as << and >> to pick MCP and the third key (DAW Mode) confirms. The Nano remembers the mode.
 4. Restart FL Studio (with the Nano already on in MCP mode).
@@ -44,7 +44,7 @@ What the script changes compared with FL's stock Mackie Control Universal script
 - Transport LOOP = loop recording on/off; Shift + LOOP = snap on/off.
 - Jog wheel with no mode and the Playlist focused: each movement jumps the song position to the next line of the Playlist's magnet (snap): Step = one step, Beat = one beat, Bar = one bar, (none) = one tick. Only with the song stopped and in Song mode; while playing, in Pattern mode or outside the Playlist it works as in FL's stock script.
 - Screen (2 lines x 7 characters): the selected track (names squeezed to 6 characters after a first column kept free for the selection mark) and its real volume in dB; short whole messages for 1.5 s (METRO ON, SAVE OK, MUTE ON...); a wheel mode shows its name and the current item; in Tempo mode the LED digits show the BPM. Drawn only from FL's idle loop, so it does not flicker.
-- iCON Platform D3: one track per square with its volume in dB (on the Pan, Stereo and Sends pages; a turned knob shows its value for 1 s); the squares follow the selected track's group of 8 (track 9 -> 9-16); the selected track's square shows it between arrows ('>Vocal<'); names keep their number ('Insert 101' -> 'Ins101' / '>In101<'); the square of the fader's strip shows the selected track and its volume.
+- iCON Platform D3: one track per square with its volume in dB (on the Pan, Stereo and Sends pages; a turned knob shows its value for 1 s); the squares follow the selected track's group of 8 (track 9 -> 9-16; groups always 1-8, 9-16..., squares past the last track empty; the Master shows on square 1 of group 1-8; <<8 / 8>> step between groups and wrap); the selected track's square shows it between arrows ('>Vocal<'); names keep their number ('Insert 101' -> 'Ins101' / '>In101<'); the square of the fader's strip shows the selected track and its volume.
 - Fader: a resting finger's tiny movements are ignored; the motor does not move while the fader is touched, so on release the script re-sends the selected track's level; a touch away from that level writes nothing until the fader passes through it, so a track never gets another track's volume.
 - Fixes of stock-script bugs: Shift + Solo (NameError), Shift + yellow F-key released after Shift (no longer triggers Undo), hold Undo + wheel, Free page fader value text.
 
@@ -69,7 +69,7 @@ What the script changes compared with FL's stock Mackie Control Universal script
 
 ## Download
 
-- [Latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest): asset iCON-Platform-Nano-Air-FL-Studio-v1.2.2.zip, which contains the folder "iCON Platform Nano Air FL Studio" with device_iCON_PlatformNanoAir_FLStudio.py inside, plus "Tutorial iCON Platform Nano Air FL Studio (ES-EN).html", an offline copy of the tutorial (Spanish and English)
+- [Latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest): asset iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip, which contains the folder "iCON Platform Nano Air FL Studio" with device_iCON_PlatformNanoAir_FLStudio.py inside, plus "Tutorial iCON Platform Nano Air FL Studio (ES-EN).html", an offline copy of the tutorial (Spanish and English)
 
 ## Source
 

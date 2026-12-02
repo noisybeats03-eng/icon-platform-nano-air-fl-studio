@@ -1,7 +1,7 @@
 # name=iCON Platform Nano Air (custom)
 # url=
-# iCON Platform Nano Air script for FL Studio, release 1.2.2. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
-# Script de FL Studio para el iCON Platform Nano Air (1.2.2). No es oficial de Image-Line ni de iCON Pro Audio.
+# iCON Platform Nano Air script for FL Studio, release 1.2.3. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
+# Script de FL Studio para el iCON Platform Nano Air (1.2.3). No es oficial de Image-Line ni de iCON Pro Audio.
 # Manual, tutorial and updates / Manual, tutorial y actualizaciones: https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio
 # Based on the FL Studio stock "Mackie Control Universal" script (device_MackieCU.py, version 2026.1), (c) Image-Line Software.
 # Image-Line's parts are not covered by this project's MIT license. This project's changes: Copyright (c) 2026 noisybeats03-eng,
@@ -22,6 +22,8 @@
 #    External 8-square screen (NanoStrips): one channel per square with its volume in dB (NanoStripDB), the fader's square =
 #    the selected track; the squares show the group of 8 that holds the selected track (NanoBankFollow), and the selected
 #    track's own square is framed '>name<' (NanoSelMark); names keep their number ('Insert 101' -> 'In101').
+#    Groups are always 1-8, 9-16... (squares past the last track stay empty); the Master shows on square 1 of the first group;
+#    in Mixer wheel mode FL's fake selection between the last track and the Master is skipped.
 #  - Fader: a resting finger's jitter is ignored; a newly selected track is taken over only when the fader reaches it.
 #  - Stock-script bugs fixed: Shift + Solo NameError, Shift + F1-F8 release, ui.GetHintMsg typo, Free page fader value text.
 # version 2026.1
@@ -374,6 +376,10 @@ class TMackieCU():
 	def OnRefresh(self, flags):
 
 		if flags & midi.HW_Dirty_Mixer_Sel:
+			j = getattr(self, 'NanoMixJog', None)
+			if j and (time.time() - j[0] < 0.5) and not (0 <= mixer.trackNumber() < mixer.trackCount()): # Nano Air: the wheel landed on FL's fake
+				self.NanoMixJog = None # selection between the last track and the Master (501): go on to the Master / the last track
+				mixer.setTrackNumber(0 if j[1] > 0 else mixer.trackCount() - 1, midi.curfxScrollToMakeVisible)
 			self.NanoFollowBank()
 			self.UpdateMixer_Sel()
 			if NanoFollowSelected: # Nano Air: the fader, Mute/Solo/Rec LEDs and the name move to the newly selected track
@@ -458,6 +464,8 @@ class TMackieCU():
 				self.OnSendTempMsg(self.ArrowsStr + 'Current window: ' + s, 500)
 
 		elif (self.JogSource == MackieCUNote_Pat) | (self.JogSource == MackieCUNote_Mix) | (self.JogSource == MackieCUNote_Chan):
+			if (self.JogSource == MackieCUNote_Mix) and (event.outEv != 0): # Nano Air: remember the direction, to step over FL's fake selection
+				self.NanoMixJog = (time.time(), 1 if event.outEv > 0 else -1)
 			self.TrackSel(self.JogSource - MackieCUNote_Pat, event.outEv)
 
 		elif self.JogSource == MackieCUNote_Tempo:
@@ -539,6 +547,8 @@ class TMackieCU():
 					event.midiChanEx = event.midiChanEx & (not 0xF)
 					self.OnSendTempMsg('Free slider ' + str(event.data1) + ': ' + ui.getHintValue(event.outEv, 65536), 500)
 					device.processMIDICC(event)
+				elif self.Flip and self.NanoPastEnd(event.midiChan): # Nano Air: Flip on an empty square past the last track: nothing to move
+					event.handled = True
 				elif self.ColT[event.midiChan].SliderEventID >= 0:
 					# slider (mixer track volume)
 					event.handled = True
@@ -632,7 +642,17 @@ class TMackieCU():
 							self.NanoLater(lambda: ('TIEMPO', 'MIN:SEG' if ui.getTimeDispMin() else 'COMPAS'))
 					elif (event.data1 == 0x2E) | (event.data1 == 0x2F): # mixer bank
 						if event.data2 > 0:
-							self.SetFirstTrack(self.FirstTrackT[self.FirstTrack] - 8 + int(event.data1 == 0x2F) * 16)
+							if NanoBankFollow and (self.Page != MackieCUPage_Free): # Nano Air: step between the aligned groups 1-8, 9-16...
+								Cur = ((max(1, self.FirstTrackT[self.FirstTrack]) - 1) // 8) * 8 + 1
+								LastGroup = ((max(1, mixer.trackCount() - 1) - 1) // 8) * 8 + 1
+								New = Cur + (8 if event.data1 == 0x2F else -8)
+								if New > LastGroup:
+									New = 1
+								elif New < 1:
+									New = LastGroup
+								self.SetFirstTrack(New)
+							else:
+								self.SetFirstTrack(self.FirstTrackT[self.FirstTrack] - 8 + int(event.data1 == 0x2F) * 16)
 							device.dispatch(0, midi.MIDI_NOTEON + (event.data1 << 8) + (event.data2 << 16))
 					elif (event.data1 == 0x30) | (event.data1 == 0x31):
 						if event.data2 > 0:
@@ -819,7 +839,7 @@ class TMackieCU():
 								device.processMIDICC(event)
 							device.hardwareRefreshMixerTrack(self.ColT[i].TrackNum)
 							return
-						elif event.data2 > 0:
+						elif (event.data2 > 0) and not self.NanoPastEnd(event.data1 - 0x20) and not ((event.data1 == 0x20) and self.NanoMasterSlot()): # Nano Air: not past the last track, not under the Master's square
 							n = event.data1 - 0x20
 							if self.Page == MackieCUPage_Sends:
 								if mixer.setRouteTo(mixer.trackNumber(), self.ColT[n].TrackNum, -1) < 0:
@@ -901,7 +921,8 @@ class TMackieCU():
 								i = event.data1 - 0x18
 
 								ui.showWindow(midi.widMixer)
-								mixer.setTrackNumber(self.ColT[i].TrackNum, midi.curfxScrollToMakeVisible | midi.curfxMinimalLatencyUpdate)
+								if not self.NanoPastEnd(i): # Nano Air: an empty square past the last track selects nothing
+									mixer.setTrackNumber(self.ColT[i].TrackNum, midi.curfxScrollToMakeVisible | midi.curfxMinimalLatencyUpdate)
 
 						elif (event.data1 >= 0x8) & (event.data1 <= 0xF): # solo
 							if event.data2 > 0:
@@ -1099,7 +1120,7 @@ class TMackieCU():
 		if self.Page !=  MackieCUPage_Free:
 			if device.isAssigned():
 				for m in range(0, len(self.ColT) - 1):
-					device.midiOutNewMsg(((0x18 + m) << 8) + midi.TranzPort_OffOnT[self.ColT[m].TrackNum == mixer.trackNumber()], self.ColT[m].LastValueIndex + 4)
+					device.midiOutNewMsg(((0x18 + m) << 8) + midi.TranzPort_OffOnT[(self.ColT[m].TrackNum == mixer.trackNumber()) and not self.NanoPastEnd(m)], self.ColT[m].LastValueIndex + 4)
 
 			if self.Page in [MackieCUPage_Sends, MackieCUPage_FX]:
 				self.UpdateColT()
@@ -1202,6 +1223,12 @@ class TMackieCU():
 						Segs[s] = Fader # and the selected track's square shows its volume
 			if NanoSelMark and NanoStrips and not (Temp and not self.NanoTempSlot): # the selected track's own square gets the mark
 				s = self.NanoSelSquare()
+				if self.NanoMasterSlot():
+					if self.NanoStrip != 0: # the Master takes square 1 of the first group
+						Segs[0] = (NanoSelTop(0), NanoVolText(0))
+					elif Segs[0][0] == NanoTrackTop(0): # square 1 is the fader's square and already shows the Master
+						Segs[0] = (NanoSelTop(0), Segs[0][1])
+					s = -1
 				if (s >= 0) and ((NanoSelBlink <= 0) or (int(time.time() / NanoSelBlink) % 2 == 1)) and (Segs[s][0] == NanoTrackTop(mixer.trackNumber())):
 					Segs[s] = (NanoSelTop(mixer.trackNumber()), Segs[s][1]) # '>name<': the letters start where they always do
 		except Exception as e:
@@ -1215,8 +1242,16 @@ class TMackieCU():
 				self.NanoLast[Row] = Text
 				self.NanoSendRaw(Row, Text)
 
+	def NanoMasterSlot(self): # Nano Air: the Master is selected and takes square 1 of the first group
+		return NanoBankFollow and (mixer.trackNumber() == 0) and (self.FirstTrackT[self.FirstTrack] == 1) and (self.Page in [MackieCUPage_Pan, MackieCUPage_Stereo, MackieCUPage_Sends])
+
+	def NanoPastEnd(self, Num): # Nano Air: strip Num of the last group lies past the last mixer track (it would wrap onto Master)
+		return NanoBankFollow and (Num < 8) and (self.Page in [MackieCUPage_Pan, MackieCUPage_Stereo, MackieCUPage_Sends]) and (self.FirstTrackT[self.FirstTrack] + Num >= mixer.trackCount())
+
 	def NanoStripView(self, Num): # Nano Air: square Num of the external screen: its channel and what its knob does on this page
 		c = self.ColT[Num]
+		if self.NanoPastEnd(Num):
+			return ('', '') # past the last track: an empty square
 		if self.Page == MackieCUPage_Free:
 			return ('Knob %d' % (c.TrackNum + 1), '')
 		if self.Page == MackieCUPage_FX:
@@ -1282,27 +1317,23 @@ class TMackieCU():
 		if self.Page == MackieCUPage_Free:
 			return -1
 		for k in range(0, 8):
-			if self.ColT[k].TrackNum == mixer.trackNumber():
+			if (self.ColT[k].TrackNum == mixer.trackNumber()) and not self.NanoPastEnd(k):
 				return k
 		return -1
 
-	def NanoFollowBank(self, Always = False): # Nano Air: show the group of 8 tracks that holds the selected track (master: stay)
+	def NanoFollowBank(self, Always = False): # Nano Air: show the group of 8 tracks that holds the selected track (Master: the first group)
 		if not NanoBankFollow or (self.Page == MackieCUPage_Free):
 			return
 		t = mixer.trackNumber()
-		if not (1 <= t < mixer.trackCount()):
+		if not (0 <= t < mixer.trackCount()):
 			return
 		if (not Always) and (t == getattr(self, 'NanoBankSel', None)):
 			return # same selection: keep the group <<8 / 8>> chose
 		self.NanoBankSel = t
 		f = self.FirstTrackT[self.FirstTrack]
-		if f <= t < f + 8:
-			return # already on screen
-		Start = ((t - 1) // 8) * 8 + 1
-		Last = mixer.trackCount() - 1
-		if Start + 7 > Last: # the last group ends on the last track (no wrap onto Master / Insert 1)
-			Start = max(1, Last - 7)
-		self.SetFirstTrack(Start)
+		if (f <= t < f + 8) or ((t == 0) and (f == 1)):
+			return # already on screen (the Master shows on square 1 of the first group)
+		self.SetFirstTrack(1 if t == 0 else ((t - 1) // 8) * 8 + 1) # groups 1-8, 9-16...; squares past the last track stay empty (NanoPastEnd)
 		self.NanoRender()
 
 	def NanoSetStrip(self, Num): # Nano Air: the strip the fader is on; its square shows the selected track
@@ -1328,7 +1359,7 @@ class TMackieCU():
 			return ('FLIP', 'ON')
 		if self.Page == MackieCUPage_Free:
 			return ('FREE', 'CTRL')
-		t = mixer.trackNumber()
+		t = self.NanoSel() # the track the fader moves: FL's selection, or the last valid one while FL reports none
 		if not (0 <= t < mixer.trackCount()):
 			if self.NanoLastValid and (time.time() - self.NanoLastValidT < 0.5) and (self.NanoLastValidInput == self.NanoInput):
 				return self.NanoLastValid # FL is switching tracks: no flash of 'MIXER -'
@@ -1485,7 +1516,7 @@ class TMackieCU():
 		if Num == 8:
 			self.NanoMsg('MASTER', '%d%%' % round(self.AlphaTrack_SliderToLevel(Pos) * 100 / midi.FromMIDI_Max), 1000, True)
 		elif self.NanoFollow(Num):
-			t = mixer.trackNumber()
+			t = self.NanoSel()
 			if self.JogSource in NanoModeNames: # a wheel mode is on the screen: the track and its live volume for a moment
 				self.NanoMsg(NanoTrackTop(t), lambda t = t: NanoVolText(t), 1000, True)
 			else: # the normal view already shows the selected track and its live volume (the newest touch wins)
@@ -1495,27 +1526,35 @@ class TMackieCU():
 			self.NanoMsg(NanoAbbrev(self.NanoSliderName(Num).split(' - ')[-1]), NanoShort(Value[2:] if Value.startswith(': ') else Value), 1000, True)
 		self.NanoFlushSoon()
 
+	def NanoSel(self): # Nano Air: the selected mixer track; while FL briefly reports none (501), the last valid one
+		t = mixer.trackNumber()
+		if 0 <= t < mixer.trackCount():
+			self.NanoLastGood = t
+			return t
+		t = getattr(self, 'NanoLastGood', -1)
+		return t if 0 <= t < mixer.trackCount() else -1
+
 	def NanoFollow(self, Num): # Nano Air: does strip Num follow the mixer track selected in FL?
-		return NanoFollowSelected and (Num < 8) and (not self.Flip) and (self.Page in [MackieCUPage_Pan, MackieCUPage_Stereo, MackieCUPage_Sends, MackieCUPage_FX]) and (0 <= mixer.trackNumber() < mixer.trackCount())
+		return NanoFollowSelected and (Num < 8) and (not self.Flip) and (self.Page in [MackieCUPage_Pan, MackieCUPage_Stereo, MackieCUPage_Sends, MackieCUPage_FX]) and (self.NanoSel() >= 0)
 
 	def NanoButtonTrack(self, Num): # Nano Air: Mute / Solo / Rec act on the selected track on every page (EQ and Flip too)
-		if NanoFollowSelected and (Num < 8) and (0 <= mixer.trackNumber() < mixer.trackCount()):
-			return mixer.trackNumber()
+		if NanoFollowSelected and (Num < 8) and (self.NanoSel() >= 0):
+			return self.NanoSel()
 		return self.ColT[Num].TrackNum
 
 	def NanoTrack(self, Num):
 		if self.NanoFollow(Num):
-			return mixer.trackNumber()
+			return self.NanoSel()
 		return self.ColT[Num].TrackNum
 
 	def NanoSliderEventID(self, Num):
 		if self.NanoFollow(Num):
-			return mixer.getTrackPluginId(mixer.trackNumber(), 0) + midi.REC_Mixer_Vol
+			return mixer.getTrackPluginId(self.NanoSel(), 0) + midi.REC_Mixer_Vol
 		return self.ColT[Num].SliderEventID
 
 	def NanoSliderName(self, Num):
 		if self.NanoFollow(Num):
-			return mixer.getTrackName(mixer.trackNumber()) + ' - Vol'
+			return mixer.getTrackName(self.NanoSel()) + ' - Vol'
 		return self.ColT[Num].SliderName
 
 	def NanoFaderTarget(self, Num, v): # Nano Air: send a fader position and remember it for the small-move push
@@ -1683,6 +1722,8 @@ class TMackieCU():
 
 	def SetKnobValue(self, Num, Value, Res = midi.EKRes):
 
+		if self.NanoPastEnd(Num) or ((Num == 0) and self.NanoMasterSlot()): # Nano Air: a knob past the last track, or under the Master's square, does nothing
+			return
 		if (self.ColT[Num].KnobEventID >= 0) & (self.ColT[Num].KnobMode < 4):
 			if Value == midi.MaxInt:
 				if self.Page == MackieCUPage_FX:

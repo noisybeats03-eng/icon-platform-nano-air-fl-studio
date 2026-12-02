@@ -2,6 +2,13 @@
 
 Lo más nuevo va arriba. / Newest first.
 
+## v1.2.3 (2026-12)
+
+- **Grupos de 8 en 8 / Groups of 8.** Los cuadros siempre muestran 1-8, 9-16, 17-24…; en el último grupo, los cuadros después de la última pista se quedan vacíos y sus perillas, Select y Flip no hacen nada. `<<8` / `8>>` cambian de grupo y dan la vuelta (del último a 1-8 y al revés). / The squares always show 1-8, 9-16, 17-24…; in the last group, the squares after the last track stay empty and their knobs, Select and Flip do nothing. `<<8` / `8>>` change group and wrap around (from the last to 1-8 and back).
+- **El Master en el cuadro 1 / The Master on square 1.** Al seleccionar el Master, los cuadros van a 1-8 y el cuadro 1 muestra `>Mastr<` con su volumen; la perilla 1 no hace nada mientras tanto. / When you select the Master, the squares go to 1-8 and square 1 shows `>Mastr<` with its volume; knob 1 does nothing meanwhile.
+- **Sin canal falso / No fake channel.** En modo Mixer la rueda se salta la selección vacía que FL pone entre la última pista y el Master (la del aviso "Invalid mixer track nr 501"). Si FL se queda un momento sin pista válida, el fader y la pantalla siguen con la última pista. / In Mixer mode the wheel skips the empty selection FL puts between the last track and the Master (the one behind the "Invalid mixer track nr 501" warning). If FL briefly has no valid track, the fader and the screen stay on the last one.
+- `dev/flsim.py`: 171 pruebas. / 171 checks.
+
 ## v1.2.2 (2026-12)
 
 Una revisión completa del script, probada en el Nano. / A full review of the script, tested on the Nano.

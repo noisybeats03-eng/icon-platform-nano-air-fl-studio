@@ -445,7 +445,7 @@ if getattr(nano, 'NanoScreen', False):
 
     state['sel'] = 501
     S.OnRefresh(midi.HW_Dirty_Mixer_Sel | midi.HW_Dirty_Mixer_Controls); wait(0.8)
-    check(screen() == ('MIXER', '-') and not S.NanoFollow(0), 'invalid selection 501 -> no follow, MIXER / - %r' % (screen(),))
+    check(screen()[0] == nano.NanoTrackTop(S.NanoLastGood).strip() and S.NanoFollow(0) and S.NanoTrack(0) == S.NanoLastGood, 'invalid selection 501 -> the fader and the screen keep the last valid track %r' % (screen(),))
     state['sel'] = 20
     S.OnRefresh(midi.HW_Dirty_Mixer_Sel); wait(0.2)
     check(not S.NanoErr, 'no screen errors reported')
@@ -695,7 +695,7 @@ if getattr(nano, 'NanoScreen', False) and hasattr(S, 'NanoStripView'):
     check(sq[0] == ('Ins 17', '-3.9dB') and sq[1][0] == 'Ins 18', 'E Sends page: each square shows its channel and its dB %r' % (sq[:2],))
     tap(0x28)
     wait(1.5)
-    for sel, first, label in ((9, 9, 'track 9 -> group 9-16'), (16, 9, 'track 16 stays in 9-16'), (0, 9, 'master keeps the group'), (8, 1, 'track 8 -> group 1-8'), (20, 17, 'track 20 -> group 17-24')):
+    for sel, first, label in ((9, 9, 'track 9 -> group 9-16'), (16, 9, 'track 16 stays in 9-16'), (0, 1, 'master goes to the first group'), (8, 1, 'track 8 -> group 1-8'), (20, 17, 'track 20 -> group 17-24')):
         state['sel'] = sel
         S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
         wait(0.2)
@@ -1006,7 +1006,9 @@ if hasattr(nano, 'NanoAbbrevNum'):
     S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
     wait(0.2)
     cols = [S.ColT[k].TrackNum for k in range(8)]
-    check(cols == list(range(22, 30)), 'H last group ends on the last track %r' % (cols,))
+    wait(1.6)
+    sq = squares()
+    check(S.FirstTrackT[S.FirstTrack] == 25 and all(sq[k] == ('', '') for k in (5, 6, 7)), 'H last group 25-32: squares past track 29 are empty %r' % (sq[4:],))
     # back from the Free page: the selected track's group again
     tap(0x2D)
     state['sel'] = 5
@@ -1129,6 +1131,82 @@ if hasattr(nano.MackieCU if hasattr(nano, 'MackieCU') else nano, 'NanoButtonTrac
     gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport']
     check((midi.FPT_Record, 2) in gt, 'J Free page: the transport REC key still records %r' % (gt,))
     tap(0x28)
+    S.OnDeInit()
+
+
+# K. round 22: aligned groups, <<8 / 8>> between them, the Master's frame
+if 'NanoPastEnd' in open(sys.argv[1], encoding='utf-8').read():
+    specK = importlib.util.spec_from_file_location('nanoK', sys.argv[1])
+    nanoK = importlib.util.module_from_spec(specK)
+    specK.loader.exec_module(nanoK)
+    nanoK.time = clock
+    S = nanoK.MackieCU
+    state['sel'] = 20
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    firsts = []
+    for _ in range(5):
+        tap(0x2F)
+        firsts.append(S.FirstTrackT[S.FirstTrack])
+    check(firsts == [25, 1, 9, 17, 25], 'K 8>> steps 1-8, 9-16... and wraps from the last group to 1-8 %r' % (firsts,))
+    tap(0x2F)  # 1-8
+    tap(0x2E)
+    check(S.FirstTrackT[S.FirstTrack] == 25, 'K <<8 from 1-8 goes to the last group %r' % (S.FirstTrackT[S.FirstTrack],))
+    calls.clear()
+    cc(0x10 + 6, 1)  # knob 7 = track 31, past the last track (29)
+    check(not any(n == 'mixer.automateEvent' for n, a in calls), 'K a knob past the last track does nothing')
+    # the Master is selected, fader strip not known yet: square 1 shows it framed
+    state['sel'] = 0
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.3)
+    check(S.NanoStrip < 0 and raw_top(0).startswith('>') and raw_top(0)[1:6] == 'Mastr', 'K Master selected before touching the fader: square 1 shows >Mastr< %r' % (raw_top(0),))
+    # the fader is touched on strip 4: its square shows the Master framed
+    note(0x68 + 3, 127); note(0x68 + 3, 0)
+    wait(0.3)
+    check(raw_top(0).startswith('>Mastr<') and raw_top(3).startswith(' Master') and S.FirstTrackT[S.FirstTrack] == 1, 'K Master selected: group 1-8, square 1 = >Mastr<, the fader square shows Master %r' % ((raw_top(0), raw_top(3)),))
+    state['sel'] = 1
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.3)
+    check(raw_top(0).startswith('>Ins 1<') and S.FirstTrackT[S.FirstTrack] == 1, 'K forward from the Master to track 1: square 1 is track 1 again, framed %r' % (raw_top(0),))
+    state['sel'] = 0
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    state['sel'] = 29
+    S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    wait(0.3)
+    check(S.FirstTrackT[S.FirstTrack] == 25, 'K back from the Master to the last track: the last group %r' % (S.FirstTrackT[S.FirstTrack],))
+    S.OnDeInit()
+
+
+# L. round 23: Mixer wheel mode steps over FL's fake selection (501) between the last track and the Master
+if 'NanoMixJog' in open(sys.argv[1], encoding='utf-8').read():
+    specL = importlib.util.spec_from_file_location('nanoL', sys.argv[1])
+    nanoL = importlib.util.module_from_spec(specL)
+    specL.loader.exec_module(nanoL)
+    nanoL.time = clock
+    S = nanoL.MackieCU
+    order = list(range(0, 30)) + [501]  # FL: ... 28, 29, 501, 0, 1 ...
+
+    def fl_select(index, step):
+        calls.append(('device.baseTrackSelect', (index, step)))
+        if index == 1 and step != 0:
+            i = order.index(state['sel']) if state['sel'] in order else 0
+            state['sel'] = order[(i + (1 if step > 0 else -1)) % len(order)]
+            S.OnRefresh(midi.HW_Dirty_Mixer_Sel)
+    device._over['baseTrackSelect'] = fl_select
+    state['sel'] = 29
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    tap(0x3F)  # Mixer mode
+    cc(0x3C, 1)
+    wait(0.2)
+    check(state['sel'] == 0, 'L wheel forward from the last track goes on to the Master (no fake 501) %r' % (state['sel'],))
+    cc(0x3C, 0x41)
+    wait(0.2)
+    check(state['sel'] == 29, 'L wheel back from the Master goes to the last track %r' % (state['sel'],))
+    tap(0x3F)
+    device._over['baseTrackSelect'] = base_track_select
     S.OnDeInit()
 
 for _ in range(3):
