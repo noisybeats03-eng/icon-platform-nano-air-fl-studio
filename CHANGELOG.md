@@ -2,6 +2,13 @@
 
 Lo más nuevo va arriba. / Newest first.
 
+## v1.2.4 (2026-12)
+
+- **La rueda avanza con la Playlist vacía / The wheel moves on with an empty Playlist.** Sin clips en la Playlist, FL dice que la canción mide 0 y la rueda siempre caía en el mismo lugar cerca del inicio. Ahora lee la posición real y avanza de línea en línea. / With no clips in the Playlist, FL says the song is 0 long and the wheel always landed on the same spot near the start. Now it reads the real position and moves on line by line.
+- **Más rápido si giras rápido / Further when you turn fast.** En la Playlist, un giro lento o normal avanza una línea del imán, uno rápido 2 y uno muy rápido 3. / In the Playlist, a slow or normal turn moves one magnet line, a fast one 2 and a very fast one 3.
+- **Mixer de una en una / Mixer one by one.** En modo Mixer, y sin modo con la ventana del Mixer de FL activa, la rueda cambia de pista de una en una aunque la gires rápido (`NanoMixerMaxStep`). En Channel y Pattern, máximo 2 por paso (`NanoWheelMaxStep`). / In Mixer mode, and with no mode while FL's Mixer window is focused, the wheel changes tracks one at a time even when you turn it fast (`NanoMixerMaxStep`). In Channel and Pattern, at most 2 per step (`NanoWheelMaxStep`).
+- `dev/flsim.py`: 187 pruebas. / 187 checks.
+
 ## v1.2.3 (2026-12)
 
 - **Grupos de 8 en 8 / Groups of 8.** Los cuadros siempre muestran 1-8, 9-16, 17-24…; en el último grupo, los cuadros después de la última pista se quedan vacíos y sus perillas, Select y Flip no hacen nada. `<<8` / `8>>` cambian de grupo y dan la vuelta (del último a 1-8 y al revés). / The squares always show 1-8, 9-16, 17-24…; in the last group, the squares after the last track stay empty and their knobs, Select and Flip do nothing. `<<8` / `8>>` change group and wrap around (from the last to 1-8 and back).

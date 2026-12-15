@@ -1,7 +1,7 @@
 # name=iCON Platform Nano Air (custom)
 # url=
-# iCON Platform Nano Air script for FL Studio, release 1.2.3. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
-# Script de FL Studio para el iCON Platform Nano Air (1.2.3). No es oficial de Image-Line ni de iCON Pro Audio.
+# iCON Platform Nano Air script for FL Studio, release 1.2.4. Unofficial: not affiliated with Image-Line or iCON Pro Audio.
+# Script de FL Studio para el iCON Platform Nano Air (1.2.4). No es oficial de Image-Line ni de iCON Pro Audio.
 # Manual, tutorial and updates / Manual, tutorial y actualizaciones: https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio
 # Based on the FL Studio stock "Mackie Control Universal" script (device_MackieCU.py, version 2026.1), (c) Image-Line Software.
 # Image-Line's parts are not covered by this project's MIT license. This project's changes: Copyright (c) 2026 noisybeats03-eng,
@@ -12,8 +12,10 @@
 #  - Wheel-mode buttons (Pattern, Mixer, Channel, Tempo, Free1-4, Mark, Move, Window) latch like ZOOM (NanoLatchJogSources).
 #  - Yellow 7 "Undo" (F7): tap = undo one step, hold + wheel = undo history.
 #  - Transport LOOP: loop recording on/off; Shift + LOOP = snap on/off.
-#  - Wheel with no mode, Playlist focused: each click jumps to the next line of the Playlist's magnet (snap) grid; magnet (none) =
-#    one tick. Anywhere else (mixer, plugins...) the wheel works as in FL's script (NanoJogSnap).
+#  - Wheel with no mode, Playlist focused: each click jumps to the next line of the Playlist's magnet (snap) grid, a fast turn
+#    2 or 3 lines; magnet (none) = one tick; also with an empty Playlist. Anywhere else (mixer, plugins...) the wheel works as in
+#    FL's script (NanoJogSnap).
+#  - Wheel speed: Mixer mode (and FL's Mixer window) one track per step, Channel / Pattern at most 2 (NanoMixerMaxStep, NanoWheelMaxStep).
 #  - Motor fader: optional overshoot push for small moves (NanoFaderKick, off by default).
 #  - The single fader, Mute/Solo/Rec and the display follow FL's selected mixer track (NanoFollowSelected); Mute/Solo/Rec on EQ and Flip too.
 #  - Wheel-mode buttons: tap = stays on; hold while turning the wheel = off again on release.
@@ -79,6 +81,8 @@ NanoKnobShow = 1.0
 NanoSelMark = True # Nano Air: the selected track's own square is framed: '>' in the first column and '<' after its name ('>Vocal<')
 NanoSelBlink = 0 # Nano Air: > 0 = the mark blinks every this many seconds (each blink rewrites the screen, and the Nano then flickers its red digits)
 NanoJogSnap = True # Nano Air: with no wheel mode and the Playlist focused, each wheel click jumps to the next line of the Playlist's magnet
+NanoWheelMaxStep = 2 # Nano Air: Channel / Pattern wheel modes: at most this many items per wheel step, however fast it turns (0 = as FL)
+NanoMixerMaxStep = 1 # Nano Air: Mixer wheel mode, or no mode with FL's Mixer window focused: at most this many tracks per wheel step (1 = one by one; 0 = as FL)
 NanoBankFollow = True # Nano Air: the 8 squares jump to the group of 8 tracks (1-8, 9-16...) that holds the selected track
 # Nano Air: fader pitch-bend closer than this to the last one taken (14-bit units) is a resting finger, not a move
 NanoFaderDeadband = 48
@@ -428,7 +432,10 @@ class TMackieCU():
 			self.NanoLatchJogged = True # Nano Air: the wheel was used while a mode button was held
 		if self.JogSource == 0:
 			if not (NanoJogSnap and not (self.Shift ^ self.Scrub) and self.NanoSnapJog(event.outEv)): # Nano Air: by the Playlist's magnet
-				transport.globalTransport(midi.FPT_Jog + int(self.Shift ^ self.Scrub), event.outEv, event.pmeFlags) # relocate
+				Clicks = event.outEv
+				if (NanoMixerMaxStep > 0) and (Clicks != 0) and ui.getFocused(midi.widMixer): # Nano Air: Mixer window focused: one track per wheel step
+					Clicks = max(-NanoMixerMaxStep, min(NanoMixerMaxStep, Clicks))
+				transport.globalTransport(midi.FPT_Jog + int(self.Shift ^ self.Scrub), Clicks, event.pmeFlags) # relocate
 		elif self.JogSource == MackieCUNote_Move:
 			transport.globalTransport(midi.FPT_MoveJog, event.outEv, event.pmeFlags)
 		elif self.JogSource == MackieCUNote_Marker:
@@ -466,7 +473,11 @@ class TMackieCU():
 		elif (self.JogSource == MackieCUNote_Pat) | (self.JogSource == MackieCUNote_Mix) | (self.JogSource == MackieCUNote_Chan):
 			if (self.JogSource == MackieCUNote_Mix) and (event.outEv != 0): # Nano Air: remember the direction, to step over FL's fake selection
 				self.NanoMixJog = (time.time(), 1 if event.outEv > 0 else -1)
-			self.TrackSel(self.JogSource - MackieCUNote_Pat, event.outEv)
+			Step = event.outEv
+			Cap = NanoMixerMaxStep if self.JogSource == MackieCUNote_Mix else NanoWheelMaxStep
+			if Cap > 0: # Nano Air: the Nano speeds the wheel up (about 7 per step when it turns fast): keep the jumps small
+				Step = max(-Cap, min(Cap, Step))
+			self.TrackSel(self.JogSource - MackieCUNote_Pat, Step)
 
 		elif self.JogSource == MackieCUNote_Tempo:
 			if event.outEv != 0:
@@ -1277,8 +1288,9 @@ class TMackieCU():
 				return False
 			if transport.isPlaying() or (transport.getLoopMode() != midi.SM_Song): # probing would relocate a running song / the pattern
 				return False
-			Dir = 1 if Clicks > 0 else -1 # one grid line per wheel message, however fast the wheel turns
-			Pos = int(transport.getSongPos(midi.SONGLENGTH_ABSTICKS))
+			Dir = 1 if Clicks > 0 else -1
+			Lines = 3 if abs(Clicks) >= 9 else (2 if abs(Clicks) >= 7 else 1) # measured: slow = 1-4 clicks, normal 5-6, fast 7-8, aggressive 9+
+			Pos = int(arrangement.currentTime(0)) # Nano Air: the real position; getSongPos is 0 when the Playlist is empty (song length 0)
 			if (Dir < 0) and (Pos <= 0):
 				return True
 			Limit = max(1, general.getRecPPB()) * 16 # never look further than 16 bars
@@ -1295,6 +1307,21 @@ class TMackieCU():
 				X *= 2
 			if Target is None:
 				Target = Pos # no grid line within 16 bars: stay
+			if (Lines > 1) and (Target != Pos) and (Target > 0):
+				Next, X = None, 1 # the grid step: probe for the line after Target
+				while (Next is None) and (X <= Limit):
+					tt = max(0, Target + Dir * X)
+					transport.setSongPos(tt, midi.SONGLENGTH_ABSTICKS)
+					s = int(arrangement.currentTime(1))
+					if (s - Target) * Dir > 0:
+						Next = s
+					elif tt == 0:
+						Next = 0
+					X *= 2
+				if Next is not None:
+					Target = max(0, Target + Dir * (Lines - 1) * abs(Next - Target))
+					transport.setSongPos(Target, midi.SONGLENGTH_ABSTICKS)
+					Target = max(0, int(arrangement.currentTime(1))) # back onto the grid
 			transport.setSongPos(max(0, Target), midi.SONGLENGTH_ABSTICKS)
 		except Exception as e:
 			if Pos is not None:

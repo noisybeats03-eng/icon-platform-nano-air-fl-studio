@@ -28,7 +28,7 @@ class Stub:
 
 
 # --- a small mixer model
-state = {'sel': 8, 'vol': {}, 'mute': set(), 'solo': set(), 'arm': set(), 'pos': 0, 'grid': 384}
+state = {'sel': 8, 'vol': {}, 'mute': set(), 'solo': set(), 'arm': set(), 'pos': 0, 'grid': 384, 'songlen0': False}
 for t in range(0, 30):
     state['vol'][t * 1000 + midi.REC_Mixer_Vol] = 0.1 + 0.03 * t   # each track a different volume
 state['vol'][midi.REC_MainVol] = 0.8
@@ -152,7 +152,8 @@ device = Stub('device', isAssigned=lambda: True, dispatchReceiverCount=lambda: 0
               midiOutMsg=out_msg, midiOutNewMsg=rec('device.midiOutNewMsg'),
               midiOutSysex=lcd_sysex, baseTrackSelect=base_track_select)
 transport = Stub('transport', globalTransport=global_transport, isPlaying=lambda: 0,
-                 getSongPos=lambda mode=-1: state['pos'] if mode == midi.SONGLENGTH_ABSTICKS else 0.0,
+                 # measured in FL 2025 (2026-12-14): with an empty Playlist the song length is 0 and getSongPos returns 0 in every mode
+                 getSongPos=lambda mode=-1: (0 if state['songlen0'] else state['pos']) if mode == midi.SONGLENGTH_ABSTICKS else 0.0,
                  setSongPos=lambda v, mode=-1: (calls.append(('transport.setSongPos', (v, mode))), state.__setitem__('pos', v)),
                  getLoopMode=lambda: toggles['loopmode'], isRecording=lambda: 0)
 ui = Stub('ui', getProgTitle=lambda: 'FL Studio', getVersion=lambda *a: '25.2.5', getFocused=lambda w: 0,
@@ -916,9 +917,21 @@ if hasattr(nano, 'NanoJogSnap'):
     fl = jog(1)
     check(state['pos'] == 96 and not fl, 'G magnet Beat: one wheel message = one beat, FL jog not used %r' % (state['pos'],))
     jog(5)
-    check(state['pos'] == 192, 'G a fast turn (5 clicks in one message) still moves one line %r' % (state['pos'],))
+    check(state['pos'] == 192, 'G a normal turn (5 clicks) moves one beat %r' % (state['pos'],))
+    jog(7)
+    check(state['pos'] == 384, 'G a fast turn (7 clicks) moves 2 beats %r' % (state['pos'],))
+    jog(9)
+    check(state['pos'] == 672, 'G an aggressive turn (9 clicks) moves 3 beats %r' % (state['pos'],))
     jog(-1)
-    check(state['pos'] == 96, 'G back one line %r' % (state['pos'],))
+    check(state['pos'] == 576, 'G back one line %r' % (state['pos'],))
+    state['pos'] = 96
+    jog(3)
+    check(state['pos'] == 192, 'G a normal turn (3 clicks in one message) still moves one line %r' % (state['pos'],))
+    state['pos'] = 96
+    jog(-9)
+    check(state['pos'] == 0, 'G a fast turn back stops at the start %r' % (state['pos'],))
+    state['pos'] = 96
+    jog(1)
     state['pos'] = 50
     jog(1)
     check(state['pos'] == 96, 'G from between two beats, forward goes to the next beat %r' % (state['pos'],))
@@ -1207,6 +1220,99 @@ if 'NanoMixJog' in open(sys.argv[1], encoding='utf-8').read():
     check(state['sel'] == 29, 'L wheel back from the Master goes to the last track %r' % (state['sel'],))
     tap(0x3F)
     device._over['baseTrackSelect'] = base_track_select
+    S.OnDeInit()
+
+
+# M. round 27: a fast wheel turn in Mixer mode moves at most NanoWheelMaxStep tracks per step
+if 'NanoWheelMaxStep' in open(sys.argv[1], encoding='utf-8').read():
+    specM = importlib.util.spec_from_file_location('nanoM', sys.argv[1])
+    nanoM = importlib.util.module_from_spec(specM)
+    specM.loader.exec_module(nanoM)
+    nanoM.time = clock
+    S = nanoM.MackieCU
+    state['sel'] = 5
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    tap(0x3F)  # Mixer mode
+    calls.clear()
+    cc(0x3C, 7)  # a fast turn: 7 clicks in one message
+    steps = [a[1] for n, a in calls if n == 'device.baseTrackSelect']
+    check(steps == [1], 'M fast wheel in Mixer mode: still 1 track per step %r' % (steps,))
+    calls.clear()
+    cc(0x3C, 0x40 + 7)
+    steps = [a[1] for n, a in calls if n == 'device.baseTrackSelect']
+    check(steps == [-1], 'M fast wheel back: 1 track back %r' % (steps,))
+    calls.clear()
+    cc(0x3C, 1)
+    steps = [a[1] for n, a in calls if n == 'device.baseTrackSelect']
+    check(steps == [1], 'M slow wheel: 1 track %r' % (steps,))
+    tap(0x3F)
+    S.OnDeInit()
+
+
+# N. round 29: wheel with no mode and FL's Mixer window focused: one track per wheel step
+if 'widMixer): # Nano Air: Mixer window focused' in open(sys.argv[1], encoding='utf-8').read():
+    specN = importlib.util.spec_from_file_location('nanoN', sys.argv[1])
+    nanoN = importlib.util.module_from_spec(specN)
+    specN.loader.exec_module(nanoN)
+    nanoN.time = clock
+    S = nanoN.MackieCU
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+    ui._over['getFocused'] = lambda w: 1 if w == midi.widMixer else 0
+    calls.clear()
+    cc(0x3C, 7)
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport' and c[1][0] == midi.FPT_Jog]
+    check(gt == [(midi.FPT_Jog, 1)], 'N Mixer window focused, fast wheel: one track (not 7) %r' % (gt,))
+    calls.clear()
+    cc(0x3C, 0x40 + 9)
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport' and c[1][0] == midi.FPT_Jog]
+    check(gt == [(midi.FPT_Jog, -1)], 'N Mixer window focused, fast wheel back: one track back %r' % (gt,))
+    ui._over['getFocused'] = lambda w: 1 if w == midi.widBrowser else 0
+    calls.clear()
+    cc(0x3C, 7)
+    gt = [c[1][:2] for c in calls if c[0] == 'transport.globalTransport' and c[1][0] == midi.FPT_Jog]
+    check(gt == [(midi.FPT_Jog, 7)], 'N other windows (Browser): FL jog as before %r' % (gt,))
+    ui._over['getFocused'] = lambda w: 0
+    S.OnDeInit()
+
+# O. 2026-12-14: an empty Playlist (song length 0, getSongPos always 0): the magnet wheel must still move on
+if hasattr(nano, 'NanoJogSnap'):
+    specO = importlib.util.spec_from_file_location('nanoO', sys.argv[1])
+    nanoO = importlib.util.module_from_spec(specO)
+    specO.loader.exec_module(nanoO)
+    nanoO.time = clock
+    nanoO.NanoSelBlink = 0
+    nanoO.NanoSelMark = False
+    S = nanoO.MackieCU
+    toggles['loopmode'] = midi.SM_Song
+    ui._over['getFocused'] = lambda w: 1 if w == midi.widPlaylist else 0
+    S.OnInit()
+    S.OnRefresh(0xFFFF)
+    wait(2.5)
+
+    def jogO(n):
+        calls.clear()
+        cc(0x3C, n if n > 0 else 0x40 - n)
+
+    state['songlen0'] = True
+    state['grid'] = 384; state['pos'] = 768  # the values measured in FL 2025 with an empty project
+    jogO(1)
+    check(state['pos'] == 1152, 'O empty Playlist: from 768 one message forward goes to 1152 %r' % (state['pos'],))
+    jogO(1)
+    check(state['pos'] == 1536, 'O empty Playlist: and on to 1536 (not back near the start) %r' % (state['pos'],))
+    jogO(7)
+    check(state['pos'] == 2304, 'O empty Playlist: a fast turn (7 clicks) moves 2 lines %r' % (state['pos'],))
+    jogO(-1)
+    check(state['pos'] == 1920, 'O empty Playlist: one line back %r' % (state['pos'],))
+    state['pos'] = 0
+    jogO(-1)
+    check(state['pos'] == 0, 'O empty Playlist: never before the start %r' % (state['pos'],))
+    check(not getattr(S, 'NanoSnapErr', False), 'O no wheel errors reported')
+    state['songlen0'] = False
+    ui._over['getFocused'] = lambda w: 0
     S.OnDeInit()
 
 for _ in range(3):

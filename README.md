@@ -5,8 +5,8 @@
 **FL Studio MIDI script for the iCON Platform Nano Air controller** in Mackie Control (MCP) mode. Use it instead of the generic Mackie Control Universal (MCU) script that comes with FL: the motorized fader follows the selected mixer track, the small screen shows that track and its volume in dB, wheel modes latch with one tap and the optional Platform D3 external display shows one track per square with its volume in dB. Includes a step-by-step [installation manual](#installation-manual-for-fl-studio).
 
 - **Tutorial interactivo / Interactive tutorial** (español e inglés / Spanish and English): [en español](https://noisybeats03-eng.github.io/icon-platform-nano-air-fl-studio/?lang=es) · [in English](https://noisybeats03-eng.github.io/icon-platform-nano-air-fl-studio/?lang=en) · también viene dentro del ZIP de descarga y se abre sin internet / also inside the download ZIP, works offline
-- **Descarga / Download:** [última versión / latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest), archivo / file `iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip` (el script y el tutorial / the script and the tutorial)
-- **Versión / Version:** 1.2.3, diciembre de 2026 / December 2026. Probado con FL Studio 2025 en Windows / Tested with FL Studio 2025 on Windows.
+- **Descarga / Download:** [última versión / latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest), archivo / file `iCON-Platform-Nano-Air-FL-Studio-v1.2.4.zip` (el script y el tutorial / the script and the tutorial)
+- **Versión / Version:** 1.2.4, diciembre de 2026 / December 2026. Probado con FL Studio 2025 en Windows / Tested with FL Studio 2025 on Windows.
 
 **[Español](#español)** · **[English](#english)**
 
@@ -102,7 +102,7 @@ Abajo está cada paso con detalle.
 **Opción A (recomendada): el ZIP de la versión**
 
 1. Abre la página de la [última versión](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest).
-2. Baja hasta **Assets** y haz clic en `iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip` (en versiones nuevas cambia el número). No uses los archivos "Source code".
+2. Baja hasta **Assets** y haz clic en `iCON-Platform-Nano-Air-FL-Studio-v1.2.4.zip` (en versiones nuevas cambia el número). No uses los archivos "Source code".
 3. El ZIP queda en tu carpeta **Descargas**.
 4. Haz clic derecho en el ZIP → **Extraer todo…** (en Windows en inglés: **Extract All…**) → **Extraer**.
 5. Se abre una carpeta nueva con dos cosas: la carpeta `iCON Platform Nano Air FL Studio` (adentro está el archivo `device_iCON_PlatformNanoAir_FLStudio.py`) y el archivo `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`. Solo vas a instalar la carpeta. El tutorial ábrelo con doble clic cuando quieras: se abre en tu navegador, funciona sin internet y está en español e inglés.
@@ -152,7 +152,7 @@ En macOS (no probado): en Finder, menú **Ir > Ir a la carpeta…**, pega `~/Doc
    ```text
    ...\FL Studio\Settings\Hardware\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py
    ```
-3. Revisa que no haya una carpeta de más en medio, por ejemplo `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.3\iCON Platform Nano Air FL Studio\...` o `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. Si queda así, FL no lo encuentra.
+3. Revisa que no haya una carpeta de más en medio, por ejemplo `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.4\iCON Platform Nano Air FL Studio\...` o `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. Si queda así, FL no lo encuentra.
 
 **Paso 4. Cierra FL Studio**
 
@@ -662,7 +662,7 @@ Licencia MIT ([LICENSE](LICENSE)) para el trabajo propio de este repositorio: lo
 
 **Herramientas en `dev/`.** Necesitan Python 3 y FL Studio instalados: usan los archivos `midi.py` y `utils.py` de tu FL (la ruta está en la línea `FL_LIB` al principio de `dev/flsim.py`). Abre una terminal en la carpeta `dev` y usa siempre `python -I -B` (`-B` evita que se cree una carpeta `__pycache__` junto al script).
 
-- `flsim.py`: un simulador de la API de scripts de FL que corre 171 pruebas del script. Debe terminar con `ALL PASS`.
+- `flsim.py`: un simulador de la API de scripts de FL que corre 187 pruebas del script. Debe terminar con `ALL PASS`.
   ```text
   python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
   ```
@@ -768,7 +768,7 @@ Every step is explained below.
 **Option A (recommended): the release ZIP**
 
 1. Open the [latest release](https://github.com/noisybeats03-eng/icon-platform-nano-air-fl-studio/releases/latest) page.
-2. Scroll down to **Assets** and click `iCON-Platform-Nano-Air-FL-Studio-v1.2.3.zip` (newer versions have a different number). Don't use the "Source code" files.
+2. Scroll down to **Assets** and click `iCON-Platform-Nano-Air-FL-Studio-v1.2.4.zip` (newer versions have a different number). Don't use the "Source code" files.
 3. The ZIP goes to your **Downloads** folder.
 4. Right-click the ZIP → **Extract All…** → **Extract**.
 5. A new folder opens with two things in it: the `iCON Platform Nano Air FL Studio` folder (with the file `device_iCON_PlatformNanoAir_FLStudio.py` inside) and the file `Tutorial iCON Platform Nano Air FL Studio (ES-EN).html`. The folder is the only thing you install. Double-click the tutorial whenever you like: it opens in your web browser, works offline and is in Spanish and English.
@@ -818,7 +818,7 @@ On macOS (not tested): in Finder, use **Go > Go to Folder…**, paste `~/Documen
    ```text
    ...\FL Studio\Settings\Hardware\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py
    ```
-3. Make sure there is no extra folder in between, such as `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.3\iCON Platform Nano Air FL Studio\...` or `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. FL won't find it that way.
+3. Make sure there is no extra folder in between, such as `Hardware\iCON-Platform-Nano-Air-FL-Studio-v1.2.4\iCON Platform Nano Air FL Studio\...` or `Hardware\icon-platform-nano-air-fl-studio-main\iCON Platform Nano Air FL Studio\...`. FL won't find it that way.
 
 **Step 4. Close FL Studio**
 
@@ -1330,7 +1330,7 @@ MIT license ([LICENSE](LICENSE)) for this repository's own work: the changes to 
 
 **Tools in `dev/`.** They need Python 3 and FL Studio installed: they use your FL's own `midi.py` and `utils.py` (the path is in the `FL_LIB` line at the top of `dev/flsim.py`). Open a terminal in the `dev` folder and always use `python -I -B` (`-B` stops a `__pycache__` folder from appearing next to the script).
 
-- `flsim.py`: a simulator of FL's scripting API that runs 171 checks on the script. It must end with `ALL PASS`.
+- `flsim.py`: a simulator of FL's scripting API that runs 187 checks on the script. It must end with `ALL PASS`.
   ```text
   python -I -B flsim.py "..\iCON Platform Nano Air FL Studio\device_iCON_PlatformNanoAir_FLStudio.py"
   ```
